@@ -1,0 +1,19 @@
+services:
+  api:
+    build: ./api
+    container_name: desafiotecnico_api
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=prod
+
+  app:
+    build: ./app
+    ports:
+      - "3000:80"
+    restart: always
+    environment:
+      - NODE_ENV=production
+      - VITE_API_BASE=http://api:8080
+    depends_on:
+      - api
