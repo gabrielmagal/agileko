@@ -1,0 +1,359 @@
+/* ──────────────── paginação ──────────────── */
+.usr-pagination {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  justify-content: flex-end;
+  margin-top: 1.2rem;
+  padding: 0.5rem 0;
+  background: none;
+}
+.usr-pg-btn {
+  padding: 0.45rem 1.1rem;
+  border: none;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(135deg, #6c63ff 0%, #a855f7 100%);
+  box-shadow: 0 2px 8px rgba(108,99,255,0.18);
+  transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+}
+.usr-pg-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: rgba(108,99,255,0.12);
+}
+.usr-pg-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(108,99,255,0.28);
+}
+.usr-pg-select {
+  padding: 0.35rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.06);
+  color: #fff;
+  font-size: 0.88rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+.usr-pg-select:focus {
+  border-color: #a855f7;
+}
+.usr-pg-info {
+  font-size: 0.92rem;
+  color: rgba(255,255,255,0.7);
+}
+.usr-pg-total {
+  font-size: 0.92rem;
+  color: rgba(255,255,255,0.55);
+}
+/* ──────────────── content ──────────────── */
+.usr-content {
+  max-width: 960px;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+.usr-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+.usr-section-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.usr-btn-new {
+  padding: 0.55rem 1.2rem;
+  border: none;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(135deg, #6c63ff 0%, #a855f7 100%);
+  box-shadow: 0 3px 10px rgba(108,99,255,0.35);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.usr-btn-new:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 16px rgba(108,99,255,0.5);
+}
+.usr-msg {
+  text-align: center;
+  color: rgba(255,255,255,0.55);
+}
+.usr-msg--error { color: #ff8a8a; }
+
+/* ──────────────── table ──────────────── */
+.usr-table-wrap {
+  overflow-x: auto;
+  border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.04);
+}
+.usr-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.usr-table th {
+  text-align: left;
+  padding: 0.85rem 1rem;
+  font-weight: 600;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(255,255,255,0.45);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.usr-table td {
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  color: rgba(255,255,255,0.85);
+}
+.usr-table tbody tr:hover {
+  background: rgba(255,255,255,0.04);
+}
+.usr-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.65rem;
+  border-radius: 20px;
+}
+.usr-badge.admin {
+  background: rgba(168,85,247,0.2);
+  color: #c4b5fd;
+}
+.usr-badge.member {
+  background: rgba(52,211,153,0.2);
+  color: #6ee7b7;
+}
+
+/* ──────────────── action buttons ──────────────── */
+.usr-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.usr-btn-edit,
+.usr-btn-delete {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  padding: 0.4rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255,255,255,0.55);
+  transition: background 0.2s, color 0.2s;
+}
+.usr-btn-edit:hover {
+  background: rgba(108,99,255,0.2);
+  color: #b4adff;
+}
+.usr-btn-delete:hover {
+  background: rgba(255,60,60,0.15);
+  color: #ff8a8a;
+}
+.usr-confirm-delete {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #ff8a8a;
+}
+.usr-btn-yes,
+.usr-btn-no {
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  border: none;
+  font-size: 0.78rem;
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.usr-btn-yes {
+  background: rgba(255,60,60,0.2);
+  color: #ff8a8a;
+}
+.usr-btn-yes:hover { background: rgba(255,60,60,0.35); }
+.usr-btn-no {
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.6);
+}
+.usr-btn-no:hover { background: rgba(255,255,255,0.14); }
+
+/* ──────────────── modal ──────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fade-in 0.2s ease-out;
+}
+@keyframes fade-in { from { opacity: 0; } }
+.modal-card {
+  width: 100%;
+  max-width: 440px;
+  margin: 1rem;
+  padding: 2rem;
+  background: rgba(35,30,70,0.95);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 20px;
+  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  animation: card-in 0.3s ease-out both;
+}
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+}
+.modal-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #fff;
+}
+.modal-error {
+  background: rgba(248,87,87,0.15);
+  border: 1px solid rgba(248,87,87,0.4);
+  border-radius: 10px;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.82rem;
+  color: #ff8a8a;
+  text-align: center;
+}
+
+/* reuse field styles from login */
+.modal-card .field-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 14px;
+  padding: 0 1rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.modal-card .field-input-wrap:focus-within {
+  border-color: #7c6cf0;
+  box-shadow: 0 0 0 3px rgba(124,108,240,0.25);
+}
+.modal-card .field-input-wrap input {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  padding: 0.75rem 0;
+  font-size: 0.92rem;
+  color: #fff;
+  font-family: inherit;
+}
+.modal-card .field-input-wrap input::placeholder {
+  color: rgba(255,255,255,0.25);
+}
+.modal-card .field-label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(255,255,255,0.65);
+  padding-left: 2px;
+}
+.modal-card .field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.field-hint {
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: rgba(255,255,255,0.35);
+}
+.field-select {
+  flex: 1;
+  background: none;
+  border: none;
+  outline: none;
+  padding: 0.75rem 0;
+  font-size: 0.92rem;
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+.field-select option {
+  background: #302b63;
+  color: #fff;
+}
+
+/* modal buttons */
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+.modal-btn-cancel {
+  padding: 0.65rem 1.2rem;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 12px;
+  background: rgba(255,255,255,0.06);
+  color: rgba(255,255,255,0.7);
+  font-size: 0.88rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.modal-btn-cancel:hover { background: rgba(255,255,255,0.12); }
+.modal-btn-save {
+  padding: 0.65rem 1.4rem;
+  border: none;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: #fff;
+  cursor: pointer;
+  background: linear-gradient(135deg, #6c63ff 0%, #a855f7 100%);
+  box-shadow: 0 3px 10px rgba(108,99,255,0.35);
+  transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 90px;
+  min-height: 40px;
+}
+.modal-btn-save:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 16px rgba(108,99,255,0.5);
+}
+.modal-btn-save:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* spinner (same as login) */
+.spinner {
+  width: 20px; height: 20px;
+  border: 3px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
