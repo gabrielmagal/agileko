@@ -60,6 +60,11 @@ Este projeto foi desenvolvido para ter um gerenciamento simples e fácil de proj
 ## 👤 Autor
 - [Gabriel Almeida](https://www.linkedin.com/in/gabriel-magal/)
 
+## Imagens
+
+![1](https://i.imgur.com/EGul4mA.png)
+![2](https://i.imgur.com/IDdXSt7.png)
+
 ---
 
 Sinta-se à vontade para entrar em contato para dúvidas ou sugestões!
