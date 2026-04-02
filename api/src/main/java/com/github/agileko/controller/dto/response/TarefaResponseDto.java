@@ -7,6 +7,7 @@ import com.github.agileko.model.enums.PrioridadeEnum;
 import com.github.agileko.model.enums.StatusEnum;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Getter
@@ -22,7 +23,7 @@ public class TarefaResponseDto {
     private PrioridadeEnum prioridade;
     private LocalDateTime dataCriacao;
     private LocalDateTime dataAtualizacao;
-    private LocalDateTime prazo;
+    private LocalDate prazo;
     private ResponsavelDto responsavel;
     private ProjetoResumoDto projeto;
 

@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -151,7 +151,7 @@ public class TarefaControllerTest {
         tarefaDto.setDescricao("Descrição da tarefa de teste");
         tarefaDto.setStatus(StatusEnum.TODO);
         tarefaDto.setPrioridade(PrioridadeEnum.HIGH);
-        tarefaDto.setPrazo(LocalDateTime.now().plusDays(7));
+        tarefaDto.setPrazo(LocalDate.now().plusDays(7));
         tarefaDto.setProjetoId(projetoSalvo.getId());
         tarefaDto.setResponsavelId(usuarioCriadoSalvo.getId());
 
@@ -237,8 +237,8 @@ public class TarefaControllerTest {
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/tarefa/filtrar")
-                        .param("prazoInicio", tarefaSalva.getPrazo().minusMinutes(10).toString())
-                        .param("prazoFim", tarefaSalva.getPrazo().plusMinutes(10).toString()))
+                        .param("prazoInicio", tarefaSalva.getPrazo().minusDays(1).toString())
+                        .param("prazoFim", tarefaSalva.getPrazo().plusDays(1).toString()))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/tarefa/filtrar")

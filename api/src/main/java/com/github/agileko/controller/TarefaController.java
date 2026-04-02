@@ -3,6 +3,7 @@ package com.github.agileko.controller;
 import com.github.agileko.controller.dto.RelatorioProjetoDto;
 import com.github.agileko.controller.dto.TarefaDto;
 import com.github.agileko.controller.dto.TarefaFiltroDto;
+import com.github.agileko.controller.dto.response.TarefaHistoricoResponseDto;
 import com.github.agileko.controller.dto.response.TarefaResponseDto;
 import com.github.agileko.model.enums.PrioridadeEnum;
 import com.github.agileko.model.enums.StatusEnum;
@@ -17,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -70,8 +72,8 @@ public class TarefaController {
             @RequestParam(required = false) Long projetoId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dataCriacaoInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dataCriacaoFim,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime prazoInicio,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime prazoFim,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate prazoInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate prazoFim,
             @RequestParam(required = false, defaultValue = "dataCriacao") String ordenarPor,
             @RequestParam(required = false, defaultValue = "DESC") String direcao,
             @PageableDefault(size = 20) Pageable pageable) {
@@ -118,6 +120,11 @@ public class TarefaController {
             @PathVariable Long projetoId, 
             @PathVariable StatusEnum status) {
         return ResponseEntity.ok(tarefaService.findByProjetoAndStatus(projetoId, status));
+    }
+
+    @GetMapping("/{id}/historico")
+    public ResponseEntity<List<TarefaHistoricoResponseDto>> buscarHistorico(@PathVariable Long id) {
+        return ResponseEntity.ok(tarefaService.findHistorico(id));
     }
 
     @DeleteMapping("/{id}")

@@ -26,7 +26,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
-import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -79,7 +79,7 @@ class TarefaServiceWithMocksTest {
                 .prioridade(PrioridadeEnum.HIGH)
                 .projeto(projeto)
                 .responsavel(responsavel)
-                .prazo(LocalDateTime.now().plusDays(5))
+                .prazo(LocalDate.now().plusDays(5))
                 .build();
 
         tarefa2 = TarefaEntity.builder()
@@ -90,7 +90,7 @@ class TarefaServiceWithMocksTest {
                 .prioridade(PrioridadeEnum.LOW)
                 .projeto(projeto)
                 .responsavel(responsavel)
-                .prazo(LocalDateTime.now().plusDays(10))
+                .prazo(LocalDate.now().plusDays(10))
                 .build();
 
         tarefa3 = TarefaEntity.builder()
@@ -100,7 +100,7 @@ class TarefaServiceWithMocksTest {
                 .status(StatusEnum.DONE)
                 .prioridade(PrioridadeEnum.CRITICAL)
                 .projeto(projeto)
-                .prazo(LocalDateTime.now().minusDays(2))
+                .prazo(LocalDate.now().minusDays(2))
                 .build();
     }
 
@@ -167,8 +167,8 @@ class TarefaServiceWithMocksTest {
 
     @Test
     void buscarComFiltros_quandoFiltrarPorRangeDeData_deveRetornarTarefasNoPeriodo() {
-        LocalDateTime inicio = LocalDateTime.now().minusDays(1);
-        LocalDateTime fim = LocalDateTime.now().plusDays(7);
+        LocalDate inicio = LocalDate.now().minusDays(1);
+        LocalDate fim = LocalDate.now().plusDays(7);
 
         TarefaFiltroDto filtro = TarefaFiltroDto.builder()
                 .prazoInicio(inicio)

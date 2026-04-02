@@ -7,6 +7,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
@@ -15,7 +16,6 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class TarefaFiltroDto {
     
-    // Busca textual (título ou descrição)
     private String texto;
     
     private StatusEnum status;
@@ -23,16 +23,13 @@ public class TarefaFiltroDto {
     private Long responsavelId;
     private Long projetoId;
     
-    // Range de datas para data de criação
     private LocalDateTime dataCriacaoInicio;
     private LocalDateTime dataCriacaoFim;
     
-    // Range de datas para prazo/deadline
-    private LocalDateTime prazoInicio;
-    private LocalDateTime prazoFim;
+    private LocalDate prazoInicio;
+    private LocalDate prazoFim;
     
-    // Ordenação
-    private String ordenarPor; // prioridade, dataCriacao, prazo
-    private String direcao; // ASC, DESC
+    private String ordenarPor;
+    private String direcao;
 }
 

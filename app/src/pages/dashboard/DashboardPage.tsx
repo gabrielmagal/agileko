@@ -8,9 +8,12 @@ import {
   updateTarefa,
   deleteTarefa,
   updateTarefaStatus,
+  atribuirResponsavel,
+  fetchTarefaHistorico,
   fetchProjetos,
   fetchUsuarios,
   type Tarefa,
+  type TarefaHistorico,
   type TarefaRequest,
   type TarefaFiltroParams,
   type StatusEnum,
@@ -34,6 +37,41 @@ const PRIORIDADE_LABELS: Record<PrioridadeEnum, string> = {
   CRITICAL: 'Crítica',
 };
 
+const CAMPO_LABELS: Record<string, string> = {
+  status: 'Status',
+  responsavel: 'Responsável',
+  titulo: 'Título',
+  descricao: 'Descrição',
+  prioridade: 'Prioridade',
+  prazo: 'Prazo',
+  projeto: 'Projeto',
+};
+
+function translateCampo(campo: string) {
+  return CAMPO_LABELS[campo.toLowerCase()] ?? campo;
+}
+
+function translateValor(campo: string, valor: string | null): string {
+  if (!valor) return '—';
+  const c = campo.toLowerCase();
+  if (c === 'status') return { TODO: 'A Fazer', IN_PROGRESS: 'Em Progresso', DONE: 'Concluído' }[valor] ?? valor;
+  if (c === 'prioridade') return { LOW: 'Baixa', MEDIUM: 'Média', HIGH: 'Alta', CRITICAL: 'Crítica' }[valor] ?? valor;
+  return valor;
+}
+
+function nowLocal() {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function formatDateTime(iso: string) {
+  return new Date(iso).toLocaleString('pt-BR', {
+    day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+}
+
 const emptyForm: TarefaRequest = {
   titulo: '',
   descricao: '',
@@ -45,7 +83,7 @@ const emptyForm: TarefaRequest = {
 };
 
 export default function DashboardPage() {
-  const { token, logout } = useAuth();
+  const { token, logout, userEmail } = useAuth();
   const [searchParams] = useSearchParams();
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
@@ -66,6 +104,11 @@ export default function DashboardPage() {
   const [form, setForm] = useState<TarefaRequest>(emptyForm);
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  /* modal tabs / histórico */
+  const [modalTab, setModalTab] = useState<'detalhes' | 'historico'>('detalhes');
+  const [historico, setHistorico] = useState<TarefaHistorico[]>([]);
+  const [historicoLoading, setHistoricoLoading] = useState(false);
 
   /* delete */
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -105,7 +148,7 @@ export default function DashboardPage() {
       const data = hasFilter
         ? await fetchTarefasFiltro(token, filtro)
         : await fetchTarefas(token);
-      setTarefas(data.content);
+      setTarefas(data);
     } catch (err) {
       if (err instanceof Error && err.message === 'UNAUTHORIZED') { logout(); return; }
       setError(err instanceof Error ? err.message : 'Erro ao carregar tarefas.');
@@ -126,10 +169,16 @@ export default function DashboardPage() {
   /* helpers */
   const byStatus = (s: StatusEnum) => tarefas.filter(t => t.status === s);
 
-  async function handleStatusChange(id: number, status: StatusEnum) {
+  async function handleStatusChange(id: number, status: StatusEnum, autoAssign = false) {
     if (!token) return;
     try {
-      const updated = await updateTarefaStatus(token, id, status);
+      let updated = await updateTarefaStatus(token, id, status);
+      if (autoAssign) {
+        const currentUser = usuarios.find(u => u.email === userEmail);
+        if (currentUser) {
+          updated = await atribuirResponsavel(token, id, currentUser.id);
+        }
+      }
       setTarefas(prev => prev.map(t => (t.id === updated.id ? updated : t)));
     } catch (err) {
       if (err instanceof Error && err.message === 'UNAUTHORIZED') { logout(); return; }
@@ -140,19 +189,22 @@ export default function DashboardPage() {
   /* CRUD */
   function openCreate(status: StatusEnum = 'TODO') {
     setEditingId(null);
-    setForm({ ...emptyForm, status, projetoId: filtroProjeto ? Number(filtroProjeto) : null });
+    setModalTab('detalhes');
+    setForm({ ...emptyForm, status, prazo: nowLocal(), projetoId: filtroProjeto ? Number(filtroProjeto) : null });
     setModalError('');
     setModalOpen(true);
   }
 
   function openEdit(t: Tarefa) {
     setEditingId(t.id);
+    setModalTab('detalhes');
+    setHistorico([]);
     setForm({
       titulo: t.titulo,
       descricao: t.descricao,
       status: t.status,
       prioridade: t.prioridade,
-      prazo: t.prazo ? t.prazo.slice(0, 16) : null,
+      prazo: t.prazo ? t.prazo.slice(0, 10) : null,
       responsavelId: t.responsavel?.id ?? null,
       projetoId: t.projeto?.id ?? null,
     });
@@ -193,6 +245,20 @@ export default function DashboardPage() {
     }
   }
 
+  async function loadHistorico() {
+    if (!token || !editingId) return;
+    setHistoricoLoading(true);
+    try {
+      const data = await fetchTarefaHistorico(token, editingId);
+      setHistorico(data);
+    } catch (err) {
+      if (err instanceof Error && err.message === 'UNAUTHORIZED') { logout(); return; }
+      showToast(err instanceof Error ? err.message : 'Erro ao carregar histórico.');
+    } finally {
+      setHistoricoLoading(false);
+    }
+  }
+
   /* drag & drop handlers */
   function onDragStart(e: DragEvent, t: Tarefa) {
     dragRef.current = true;
@@ -223,7 +289,8 @@ export default function DashboardPage() {
     const id = Number(e.dataTransfer.getData('text/plain'));
     const tarefa = tarefas.find(t => t.id === id);
     if (tarefa && tarefa.status !== colKey) {
-      handleStatusChange(id, colKey);
+      const autoAssign = tarefa.status === 'TODO' && tarefa.responsavel === null && colKey !== 'TODO';
+      handleStatusChange(id, colKey, autoAssign);
     }
   }
 
@@ -404,80 +471,134 @@ export default function DashboardPage() {
           <form className="modal-card modal-card--wide" onClick={e => e.stopPropagation()} onSubmit={handleSave}>
             <h2 className="modal-title">{editingId === null ? 'Nova Tarefa' : 'Editar Tarefa'}</h2>
 
-            {modalError && <div className="modal-error">{modalError}</div>}
-
-            <label className="field">
-              <span className="field-label">Título</span>
-              <div className="field-input-wrap">
-                <input type="text" required placeholder="Título da tarefa" value={form.titulo} onChange={e => setForm(f => ({ ...f, titulo: e.target.value }))} />
+            {editingId !== null && (
+              <div className="modal-tabs">
+                <button
+                  type="button"
+                  className={`modal-tab${modalTab === 'detalhes' ? ' modal-tab--active' : ''}`}
+                  onClick={() => setModalTab('detalhes')}
+                >Detalhes</button>
+                <button
+                  type="button"
+                  className={`modal-tab${modalTab === 'historico' ? ' modal-tab--active' : ''}`}
+                  onClick={() => { setModalTab('historico'); loadHistorico(); }}
+                >Histórico</button>
               </div>
-            </label>
+            )}
 
-            <label className="field">
-              <span className="field-label">Descrição</span>
-              <div className="field-input-wrap">
-                <textarea className="field-textarea" placeholder="Descreva a tarefa…" rows={3} value={form.descricao} onChange={e => setForm(f => ({ ...f, descricao: e.target.value }))} />
-              </div>
-            </label>
+            {/* ── Detalhes tab ── */}
+            {modalTab === 'detalhes' && (
+              <>
+                {modalError && <div className="modal-error">{modalError}</div>}
 
-            <div className="modal-row">
-              <label className="field field--half">
-                <span className="field-label">Status</span>
-                <div className="field-input-wrap">
-                  <select className="field-select" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value as StatusEnum }))}>
-                    <option value="TODO">A Fazer</option>
-                    <option value="IN_PROGRESS">Em Progresso</option>
-                    <option value="DONE">Concluído</option>
-                  </select>
+                <label className="field">
+                  <span className="field-label">Título</span>
+                  <div className="field-input-wrap">
+                    <input type="text" required placeholder="Título da tarefa" value={form.titulo} onChange={e => setForm(f => ({ ...f, titulo: e.target.value }))} />
+                  </div>
+                </label>
+
+                <label className="field">
+                  <span className="field-label">Descrição</span>
+                  <div className="field-input-wrap">
+                    <textarea className="field-textarea" placeholder="Descreva a tarefa…" rows={3} value={form.descricao} onChange={e => setForm(f => ({ ...f, descricao: e.target.value }))} />
+                  </div>
+                </label>
+
+                <div className="modal-row">
+                  <label className="field field--half">
+                    <span className="field-label">Status</span>
+                    <div className="field-input-wrap">
+                      <select className="field-select" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value as StatusEnum }))}>
+                        <option value="TODO">A Fazer</option>
+                        <option value="IN_PROGRESS">Em Progresso</option>
+                        <option value="DONE">Concluído</option>
+                      </select>
+                    </div>
+                  </label>
+                  <label className="field field--half">
+                    <span className="field-label">Prioridade</span>
+                    <div className="field-input-wrap">
+                      <select className="field-select" value={form.prioridade} onChange={e => setForm(f => ({ ...f, prioridade: e.target.value as PrioridadeEnum }))}>
+                        <option value="LOW">Baixa</option>
+                        <option value="MEDIUM">Média</option>
+                        <option value="HIGH">Alta</option>
+                        <option value="CRITICAL">Crítica</option>
+                      </select>
+                    </div>
+                  </label>
                 </div>
-              </label>
-              <label className="field field--half">
-                <span className="field-label">Prioridade</span>
-                <div className="field-input-wrap">
-                  <select className="field-select" value={form.prioridade} onChange={e => setForm(f => ({ ...f, prioridade: e.target.value as PrioridadeEnum }))}>
-                    <option value="LOW">Baixa</option>
-                    <option value="MEDIUM">Média</option>
-                    <option value="HIGH">Alta</option>
-                    <option value="CRITICAL">Crítica</option>
-                  </select>
-                </div>
-              </label>
-            </div>
 
-            <div className="modal-row">
-              <label className="field field--half">
-                <span className="field-label">Projeto</span>
-                <div className="field-input-wrap">
-                  <select className="field-select" value={form.projetoId ?? ''} onChange={e => setForm(f => ({ ...f, projetoId: e.target.value ? Number(e.target.value) : null }))} disabled={editingId === null && !!filtroProjeto}>
-                    <option value="">Nenhum</option>
-                    {projetos.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
-                  </select>
+                <div className="modal-row">
+                  <label className="field field--half">
+                    <span className="field-label">Projeto</span>
+                    <div className="field-input-wrap">
+                      <select className="field-select" value={form.projetoId ?? ''} onChange={e => setForm(f => ({ ...f, projetoId: e.target.value ? Number(e.target.value) : null }))} disabled={editingId === null && !!filtroProjeto}>
+                        <option value="">Nenhum</option>
+                        {projetos.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                      </select>
+                    </div>
+                  </label>
+                  <label className="field field--half">
+                    <span className="field-label">Responsável</span>
+                    <div className="field-input-wrap">
+                      <select className="field-select" value={form.responsavelId ?? ''} onChange={e => setForm(f => ({ ...f, responsavelId: e.target.value ? Number(e.target.value) : null }))}>
+                        <option value="">Nenhum</option>
+                        {usuarios.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                      </select>
+                    </div>
+                  </label>
                 </div>
-              </label>
-              <label className="field field--half">
-                <span className="field-label">Responsável</span>
-                <div className="field-input-wrap">
-                  <select className="field-select" value={form.responsavelId ?? ''} onChange={e => setForm(f => ({ ...f, responsavelId: e.target.value ? Number(e.target.value) : null }))}>
-                    <option value="">Nenhum</option>
-                    {usuarios.map(u => <option key={u.id} value={u.id}>{u.nome}</option>)}
-                  </select>
+
+                <label className="field">
+                  <span className="field-label">Prazo</span>
+                  <div className="field-input-wrap">
+                    <input type="date" lang="pt-BR" className="field-date" value={form.prazo ?? ''} onChange={e => setForm(f => ({ ...f, prazo: e.target.value || null }))} />
+                  </div>
+                </label>
+
+                <div className="modal-actions">
+                  <button type="button" className="modal-btn-cancel" onClick={() => setModalOpen(false)}>Cancelar</button>
+                  <button type="submit" className="modal-btn-save" disabled={saving}>
+                    {saving ? <span className="spinner" /> : 'Salvar'}
+                  </button>
                 </div>
-              </label>
-            </div>
+              </>
+            )}
 
-            <label className="field">
-              <span className="field-label">Prazo</span>
-              <div className="field-input-wrap">
-                <input type="datetime-local" className="field-date" value={form.prazo ?? ''} onChange={e => setForm(f => ({ ...f, prazo: e.target.value || null }))} />
-              </div>
-            </label>
-
-            <div className="modal-actions">
-              <button type="button" className="modal-btn-cancel" onClick={() => setModalOpen(false)}>Cancelar</button>
-              <button type="submit" className="modal-btn-save" disabled={saving}>
-                {saving ? <span className="spinner" /> : 'Salvar'}
-              </button>
-            </div>
+            {/* ── Histórico tab ── */}
+            {modalTab === 'historico' && (
+              <>
+                <div className="modal-historico">
+                  {historicoLoading && <p className="modal-hist-empty">Carregando…</p>}
+                  {!historicoLoading && historico.length === 0 && (
+                    <p className="modal-hist-empty">Nenhum histórico registrado.</p>
+                  )}
+                  {historico.map(h => (
+                    <div key={h.id} className="hist-item">
+                      <div className="hist-item-header">
+                        <span className="hist-avatar">
+                          {h.alteradoPor ? h.alteradoPor.nome.charAt(0).toUpperCase() : '?'}
+                        </span>
+                        <div className="hist-item-info">
+                          <span className="hist-nome">{h.alteradoPor?.nome ?? 'Sistema'}</span>
+                          <span className="hist-data">{formatDateTime(h.dataAlteracao)}</span>
+                        </div>
+                        <span className="hist-campo">{translateCampo(h.campo)}</span>
+                      </div>
+                      <div className="hist-item-change">
+                        <span className="hist-val hist-val--old">{translateValor(h.campo, h.valorAnterior)}</span>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="hist-arrow"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                        <span className="hist-val hist-val--new">{translateValor(h.campo, h.valorNovo)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="modal-actions">
+                  <button type="button" className="modal-btn-cancel" onClick={() => setModalOpen(false)}>Fechar</button>
+                </div>
+              </>
+            )}
           </form>
         </div>
       )}
