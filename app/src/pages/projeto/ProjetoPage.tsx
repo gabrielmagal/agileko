@@ -16,7 +16,7 @@ import {
 import './ProjetoPage.css';
 
 export default function ProjetosPage() {
-  const { token, logout } = useAuth();
+  const { token, logout, userEmail } = useAuth();
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,7 +42,7 @@ export default function ProjetosPage() {
   function load() {
     if (!token) return;
     setLoading(true);
-    Promise.all([fetchProjetos(token), fetchUsuarios(token)])
+    Promise.all([fetchProjetos(token), fetchUsuarios(token, 0, 100)])
       .then(([p, u]) => { setProjetos(p); setUsuarios(u.content); })
       .catch(err => {
         if (err instanceof Error && err.message === 'UNAUTHORIZED') logout();
@@ -76,7 +76,11 @@ export default function ProjetosPage() {
     setModalError('');
     try {
       if (editingId === null) {
-        await createProjeto(token, form);
+        const newProject = await createProjeto(token, form);
+        const currentUser = usuarios.find(u => u.email === userEmail);
+        if (currentUser) {
+          await adicionarMembro(token, newProject.id, currentUser.id);
+        }
       } else {
         await updateProjeto(token, editingId, form);
       }

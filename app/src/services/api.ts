@@ -1,5 +1,14 @@
 const API_BASE = import.meta.env.VITE_API_BASE;
 
+export function decodeTokenPayload<T = Record<string, unknown>>(token: string): T | null {
+  try {
+    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(base64)) as T;
+  } catch {
+    return null;
+  }
+}
+
 async function handleApiError(res: Response, fallback: string): Promise<never> {
   if (res.status === 401 || res.status === 403) throw new Error('UNAUTHORIZED');
   try {
@@ -164,7 +173,8 @@ export async function fetchTarefas(token: string): Promise<Tarefa[]> {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) await handleApiError(res, 'Erro ao buscar tarefas.');
-  return await res.json();
+  const body = await res.json();
+  return Array.isArray(body) ? body : body.content ?? [];
 }
 
 export async function fetchTarefasFiltro(token: string, filtro: TarefaFiltroParams): Promise<Tarefa[]> {
@@ -176,7 +186,8 @@ export async function fetchTarefasFiltro(token: string, filtro: TarefaFiltroPara
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) await handleApiError(res, 'Erro ao buscar tarefas.');
-  return await res.json();
+  const body = await res.json();
+  return Array.isArray(body) ? body : body.content ?? [];
 }
 
 export async function createTarefa(token: string, data: TarefaRequest): Promise<Tarefa> {
@@ -214,6 +225,25 @@ export async function updateTarefaStatus(token: string, id: number, status: Stat
   });
   if (!res.ok) await handleApiError(res, 'Erro ao atualizar status.');
   return res.json() as Promise<Tarefa>;
+}
+
+export interface TarefaHistorico {
+  id: number;
+  tarefaId: number;
+  tarefaTitulo: string;
+  alteradoPor: ResponsavelDto | null;
+  dataAlteracao: string;
+  campo: string;
+  valorAnterior: string | null;
+  valorNovo: string | null;
+}
+
+export async function fetchTarefaHistorico(token: string, tarefaId: number): Promise<TarefaHistorico[]> {
+  const res = await fetch(`${API_BASE}/tarefa/${tarefaId}/historico`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) await handleApiError(res, 'Erro ao buscar histórico.');
+  return res.json() as Promise<TarefaHistorico[]>;
 }
 
 export async function atribuirResponsavel(token: string, id: number, responsavelId: number | null): Promise<Tarefa> {

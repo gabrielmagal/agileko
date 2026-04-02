@@ -12,6 +12,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -26,7 +27,6 @@ import java.time.LocalDateTime;
         @Index(name = "idx_tarefa_titulo", columnList = "titulo"),
         @Index(name = "idx_tarefa_status", columnList = "status"),
         @Index(name = "idx_tarefa_prioridade", columnList = "prioridade"),
-        @Index(name = "idx_tarefa_responsavel", columnList = "responsavel_id"),
         @Index(name = "idx_tarefa_projeto", columnList = "projeto_id"),
         @Index(name = "idx_tarefa_prazo", columnList = "prazo"),
         @Index(name = "idx_tarefa_data_criacao", columnList = "dataCriacao")
@@ -59,10 +59,10 @@ public class TarefaEntity {
     @UpdateTimestamp
     private LocalDateTime dataAtualizacao;
 
-    private LocalDateTime prazo;
+    private LocalDate prazo;
 
     @ManyToOne
-    @JoinColumn(name = "responsavel_id", nullable = false)
+    @JoinColumn(name = "responsavel_id")
     private UsuarioEntity responsavel;
 
     @ManyToOne

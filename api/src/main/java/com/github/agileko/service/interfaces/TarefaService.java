@@ -3,6 +3,7 @@ package com.github.agileko.service.interfaces;
 import com.github.agileko.controller.dto.RelatorioProjetoDto;
 import com.github.agileko.controller.dto.TarefaDto;
 import com.github.agileko.controller.dto.TarefaFiltroDto;
+import com.github.agileko.controller.dto.response.TarefaHistoricoResponseDto;
 import com.github.agileko.controller.dto.response.TarefaResponseDto;
 import com.github.agileko.model.enums.StatusEnum;
 import org.springframework.data.domain.Page;
@@ -24,6 +25,6 @@ public interface TarefaService {
     List<TarefaResponseDto> buscarPorTexto(String texto);
     RelatorioProjetoDto gerarRelatorioProjeto(Long projetoId);
     void delete(Long id);
-
+    List<TarefaHistoricoResponseDto> findHistorico(Long tarefaId);
 }
 
