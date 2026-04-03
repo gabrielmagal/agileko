@@ -62,11 +62,13 @@ public class TarefaServiceImpl implements TarefaService {
     @Override
     @Transactional
     public TarefaResponseDto save(TarefaDto tarefaDto) {
-        ProjetoEntity projeto = projetoRepository.findByIdWithMembros(tarefaDto.getProjetoId())
-                .orElseThrow(() -> new ProjetoNaoEncontradoException(tarefaDto.getProjetoId()));
-
         TarefaEntity tarefa = tarefaDto.toEntity();
-        tarefa.setProjeto(projeto);
+
+        if (tarefaDto.getProjetoId() != null) {
+            ProjetoEntity projeto = projetoRepository.findByIdWithMembros(tarefaDto.getProjetoId())
+                    .orElseThrow(() -> new ProjetoNaoEncontradoException(tarefaDto.getProjetoId()));
+            tarefa.setProjeto(projeto);
+        }
 
         if (tarefaDto.getResponsavelId() != null) {
             UsuarioEntity responsavel = usuarioRepository.findById(tarefaDto.getResponsavelId())
@@ -94,12 +96,18 @@ public class TarefaServiceImpl implements TarefaService {
                 .orElseThrow(() -> new TarefaNaoEncontradaException(id));
 
         TarefaEntity tarefaAtualizada = tarefaDto.toEntity();
-        tarefaAtualizada.setProjeto(tarefaExistente.getProjeto());
 
-        if (tarefaDto.getProjetoId() != null && !tarefaDto.getProjetoId().equals(tarefaExistente.getProjeto().getId())) {
-            ProjetoEntity projeto = projetoRepository.findByIdWithMembros(tarefaDto.getProjetoId())
-                    .orElseThrow(() -> new ProjetoNaoEncontradoException(tarefaDto.getProjetoId()));
-            tarefaAtualizada.setProjeto(projeto);
+        if (tarefaDto.getProjetoId() != null) {
+            Long projetoAtualId = tarefaExistente.getProjeto() != null ? tarefaExistente.getProjeto().getId() : null;
+            if (!tarefaDto.getProjetoId().equals(projetoAtualId)) {
+                ProjetoEntity projeto = projetoRepository.findByIdWithMembros(tarefaDto.getProjetoId())
+                        .orElseThrow(() -> new ProjetoNaoEncontradoException(tarefaDto.getProjetoId()));
+                tarefaAtualizada.setProjeto(projeto);
+            } else {
+                tarefaAtualizada.setProjeto(tarefaExistente.getProjeto());
+            }
+        } else {
+            tarefaAtualizada.setProjeto(null);
         }
 
         if (tarefaDto.getResponsavelId() != null) {

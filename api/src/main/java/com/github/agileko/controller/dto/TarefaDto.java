@@ -37,7 +37,6 @@ public class TarefaDto {
     
     private Long responsavelId;
     
-    @NotNull(message = "Projeto é obrigatório")
     private Long projetoId;
 
     public TarefaEntity toEntity() {

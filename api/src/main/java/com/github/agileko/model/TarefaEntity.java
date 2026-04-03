@@ -66,8 +66,7 @@ public class TarefaEntity {
     private UsuarioEntity responsavel;
 
     @ManyToOne
-    @JoinColumn(name = "projeto_id", nullable = false)
-    @NotNull
+    @JoinColumn(name = "projeto_id")
     private ProjetoEntity projeto;
 
     public TarefaDto toDto() {
@@ -93,10 +92,13 @@ public class TarefaEntity {
                     .build();
         }
 
-        ProjetoResumoDto projetoDto = ProjetoResumoDto.builder()
-                .id(getProjeto().getId())
-                .nome(getProjeto().getNome())
-                .build();
+        ProjetoResumoDto projetoDto = null;
+        if (getProjeto() != null) {
+            projetoDto = ProjetoResumoDto.builder()
+                    .id(getProjeto().getId())
+                    .nome(getProjeto().getNome())
+                    .build();
+        }
 
         return TarefaResponseDto.builder()
                 .id(getId())

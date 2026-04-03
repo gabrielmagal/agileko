@@ -137,13 +137,15 @@ public class TarefaValidator {
             }
             
             ProjetoEntity projeto = tarefaExistente.getProjeto();
-            boolean ehMembroDoProjeto = projeto.getMembros().stream()
-                    .anyMatch(membro -> membro.getId().equals(usuarioLogado.getId()));
-            
-            if (!ehMembroDoProjeto) {
-                throw new RegraDeNegocioException(
-                    "Apenas ADMINs que são membros do projeto podem fechar tarefas com prioridade CRITICAL."
-                );
+            if (projeto != null) {
+                boolean ehMembroDoProjeto = projeto.getMembros().stream()
+                        .anyMatch(membro -> membro.getId().equals(usuarioLogado.getId()));
+
+                if (!ehMembroDoProjeto) {
+                    throw new RegraDeNegocioException(
+                        "Apenas ADMINs que são membros do projeto podem fechar tarefas com prioridade CRITICAL."
+                    );
+                }
             }
         }
     }
