@@ -1,6 +1,7 @@
 package com.github.agileko.service;
 
 import com.github.agileko.controller.dto.ProjetoDto;
+import com.github.agileko.controller.dto.ProjetoSettingsDto;
 import com.github.agileko.controller.dto.response.ProjetoResponseDto;
 import com.github.agileko.controller.dto.UsuarioDto;
 import com.github.agileko.controller.dto.response.UsuarioResponseDto;
@@ -48,6 +49,10 @@ public class ProjetoServiceTest {
         projetoDto.setNome("Projeto Teste");
         projetoDto.setDescricao("Descrição do projeto de teste");
         projetoDto.setMembros(List.of(usuarioDto));
+        projetoDto.setSettings(ProjetoSettingsDto.builder()
+                .validarLimiteWip(false)
+                .limiteWip(3)
+                .build());
 
         ProjetoResponseDto saved = projetoService.save(projetoDto);
 
@@ -55,6 +60,9 @@ public class ProjetoServiceTest {
         Assertions.assertNotNull(saved.getId());
         Assertions.assertEquals("Projeto Teste", saved.getNome());
         Assertions.assertEquals("Descrição do projeto de teste", saved.getDescricao());
+        Assertions.assertNotNull(saved.getSettings());
+        Assertions.assertFalse(saved.getSettings().getValidarLimiteWip());
+        Assertions.assertEquals(3, saved.getSettings().getLimiteWip());
 
         ProjetoResponseDto finalSaved = saved;
         UsuarioDto finalUsuarioDto = usuarioDto;
@@ -87,6 +95,21 @@ public class ProjetoServiceTest {
 
         Assertions.assertNotNull(projetoAtualizado);
         Assertions.assertEquals("Projeto Teste Alterado",  projetoAtualizado.getNome());
+        Assertions.assertFalse(projetoAtualizado.getSettings().getValidarLimiteWip());
+
+        ProjetoSettingsDto settingsAtualizadas = projetoService.updateSettings(saved.getId(), ProjetoSettingsDto.builder()
+                .validarLimiteWip(true)
+                .limiteWip(7)
+                .validarTransicaoConcluidoParaTodo(false)
+                .build());
+
+        Assertions.assertTrue(settingsAtualizadas.getValidarLimiteWip());
+        Assertions.assertEquals(7, settingsAtualizadas.getLimiteWip());
+        Assertions.assertFalse(settingsAtualizadas.getValidarTransicaoConcluidoParaTodo());
+
+        ProjetoSettingsDto settingsBuscadas = projetoService.findSettingsByProjetoId(saved.getId());
+        Assertions.assertEquals(7, settingsBuscadas.getLimiteWip());
+        Assertions.assertFalse(settingsBuscadas.getValidarTransicaoConcluidoParaTodo());
 
         Assertions.assertEquals(1, projetoService.findAll(DEFAULT_PAGEABLE).getTotalElements());
 

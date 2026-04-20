@@ -118,6 +118,8 @@ public class TarefaServiceTest {
 
         Assertions.assertEquals(StatusEnum.IN_PROGRESS, tarefaSalva.getStatus());
 
+        projetoService.adicionarMembro(projetoSaved.getId(), usuarioSecundarioCriado.getId());
+
         tarefaService.atribuirResponsavel(tarefaSalva.getId(), usuarioSecundarioCriado.getId());
 
         tarefaSalva = tarefaService.findById(tarefaSalva.getId());
@@ -148,5 +150,47 @@ public class TarefaServiceTest {
         projetoService.delete(projetoSaved.getId());
         usuarioService.delete(usuarioCriado.getId());
         usuarioService.delete(usuarioSecundarioCriado.getId());
+    }
+
+    @Test
+    void devePermitirMoverDeDoneParaTodoQuandoConfiguracaoDoProjetoDesabilitarRegra() {
+        UsuarioDto usuarioDto = new UsuarioDto();
+        usuarioDto.setProfile(ProfileEnum.MEMBER);
+        usuarioDto.setNome("Usuário Configurável");
+        usuarioDto.setSenha("senhaforte123**");
+        usuarioDto.setEmail("configuravel@test.com");
+
+        UsuarioResponseDto usuarioCriado = usuarioService.save(usuarioDto);
+
+        ProjetoDto projetoDto = new ProjetoDto();
+        projetoDto.setNome("Projeto Configurável");
+        projetoDto.setDescricao("Projeto com regras customizadas");
+        projetoDto.setMembrosIds(java.util.Set.of(usuarioCriado.getId()));
+        projetoDto.setSettings(ProjetoSettingsDto.builder()
+                .validarTransicaoConcluidoParaTodo(false)
+                .build());
+
+        ProjetoResponseDto projetoSalvo = projetoService.save(projetoDto);
+
+        TarefaDto tarefaDto = new TarefaDto();
+        tarefaDto.setTitulo("Tarefa Configurável");
+        tarefaDto.setDescricao("Fluxo flexível");
+        tarefaDto.setStatus(StatusEnum.TODO);
+        tarefaDto.setPrioridade(PrioridadeEnum.HIGH);
+        tarefaDto.setProjetoId(projetoSalvo.getId());
+        tarefaDto.setResponsavelId(usuarioCriado.getId());
+
+        TarefaResponseDto tarefaSalva = tarefaService.save(tarefaDto);
+
+        tarefaService.atualizarStatus(tarefaSalva.getId(), StatusEnum.IN_PROGRESS);
+        tarefaService.atualizarStatus(tarefaSalva.getId(), StatusEnum.DONE);
+        tarefaService.atualizarStatus(tarefaSalva.getId(), StatusEnum.TODO);
+
+        TarefaResponseDto tarefaAtualizada = tarefaService.findById(tarefaSalva.getId());
+        Assertions.assertEquals(StatusEnum.TODO, tarefaAtualizada.getStatus());
+
+        tarefaService.delete(tarefaSalva.getId());
+        projetoService.delete(projetoSalvo.getId());
+        usuarioService.delete(usuarioCriado.getId());
     }
 }

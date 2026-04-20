@@ -14,9 +14,10 @@ import java.util.Optional;
 @Repository
 public interface TarefaRepository extends JpaRepository<TarefaEntity, Long>, JpaSpecificationExecutor<TarefaEntity> {
     
-    @Query("SELECT t FROM TarefaEntity t " +
+    @Query("SELECT DISTINCT t FROM TarefaEntity t " +
            "LEFT JOIN FETCH t.projeto p " +
            "LEFT JOIN FETCH p.membros " +
+           "LEFT JOIN FETCH p.settings " +
            "LEFT JOIN FETCH t.responsavel " +
            "WHERE t.id = :id")
     Optional<TarefaEntity> findByIdWithProjetoAndMembros(@Param("id") Long id);

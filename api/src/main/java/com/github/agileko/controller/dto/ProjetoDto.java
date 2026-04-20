@@ -1,5 +1,6 @@
 package com.github.agileko.controller.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.*;
@@ -24,7 +25,14 @@ public class ProjetoDto {
     private String descricao;
     
     private Set<Long> membrosIds;
+
+    @Valid
+    private ProjetoSettingsDto settings;
+
+    @Builder.Default
     private List<UsuarioDto> membros = new ArrayList<>();
+
+    @Builder.Default
     private List<TarefaDto> tarefas = new ArrayList<>();
 }
 

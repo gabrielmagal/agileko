@@ -191,6 +191,10 @@ public class TarefaControllerTest {
                 .andExpect(jsonPath("$.content.length()").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(tarefaSalva.getId()));
 
+        mockMvc.perform(post("/projeto/{projetoId}/membros/{usuarioId}", projetoSalvo.getId(), usuarioSecundarioSalvo.getId())
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+
         mockMvc.perform(patch("/tarefa/{id}/responsavel", tarefaSalva.getId())
                         .param("responsavelId", usuarioSecundarioSalvo.getId().toString()))
                 .andExpect(status().isOk());

@@ -14,6 +14,8 @@ import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Getter
@@ -68,6 +70,10 @@ public class TarefaEntity {
     @ManyToOne
     @JoinColumn(name = "projeto_id")
     private ProjetoEntity projeto;
+
+    @OneToMany(mappedBy = "tarefa", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private Set<TarefaHistoricoEntity> historicos = new HashSet<>();
 
     public TarefaDto toDto() {
         return TarefaDto.builder()

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import UsuariosPage from '../../pages/usuario/UsuarioPage';
 import type { Usuario } from '../../services/api';
 
@@ -16,7 +17,7 @@ vi.mock('../../context/AuthContext', () => ({
 }));
 
 vi.mock('react-router-dom', () => ({
-  Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode; className?: string }) =>
+  Link: ({ to, children, ...rest }: { to: string; children: ReactNode; className?: string }) =>
     <a href={to} {...rest}>{children}</a>,
 }));
 
@@ -39,7 +40,13 @@ const USUARIOS: Usuario[] = [
 
 describe('UsuariosPage', () => {
   beforeEach(() => {
-    mockFetchUsuarios.mockReset().mockResolvedValue([...USUARIOS]);
+    mockFetchUsuarios.mockReset().mockResolvedValue({
+      content: [...USUARIOS],
+      totalPages: 2,
+      totalElements: 12,
+      number: 0,
+      size: 10,
+    });
     mockCreateUsuario.mockReset().mockResolvedValue(undefined);
     mockUpdateUsuario.mockReset().mockResolvedValue(undefined);
     mockDeleteUsuario.mockReset().mockResolvedValue(undefined);
@@ -51,11 +58,17 @@ describe('UsuariosPage', () => {
     expect(await screen.findByText('Alice')).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
     expect(screen.getByText('alice@test.com')).toBeInTheDocument();
-    expect(mockFetchUsuarios).toHaveBeenCalledWith('fake-token');
+    expect(mockFetchUsuarios).toHaveBeenCalledWith('fake-token', 0, 10);
   });
 
   it('exibe mensagem quando não há usuários', async () => {
-    mockFetchUsuarios.mockResolvedValueOnce([]);
+    mockFetchUsuarios.mockResolvedValueOnce({
+      content: [],
+      totalPages: 0,
+      totalElements: 0,
+      number: 0,
+      size: 10,
+    });
     render(<UsuariosPage />);
     expect(await screen.findByText('Nenhum usuário encontrado.')).toBeInTheDocument();
   });
@@ -74,10 +87,16 @@ describe('UsuariosPage', () => {
     await user.type(screen.getByPlaceholderText('••••••••'), 'senha456');
 
     // Update lista after create
-    mockFetchUsuarios.mockResolvedValueOnce([
-      ...USUARIOS,
-      { id: 3, nome: 'Carlos', email: 'carlos@test.com', profile: 'MEMBER' },
-    ]);
+    mockFetchUsuarios.mockResolvedValueOnce({
+      content: [
+        ...USUARIOS,
+        { id: 3, nome: 'Carlos', email: 'carlos@test.com', profile: 'MEMBER' },
+      ],
+      totalPages: 2,
+      totalElements: 13,
+      number: 0,
+      size: 10,
+    });
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
@@ -110,10 +129,16 @@ describe('UsuariosPage', () => {
     await user.clear(nomeInput);
     await user.type(nomeInput, 'Alice Updated');
 
-    mockFetchUsuarios.mockResolvedValueOnce([
-      { id: 1, nome: 'Alice Updated', email: 'alice@test.com', profile: 'ADMIN' },
-      USUARIOS[1],
-    ]);
+    mockFetchUsuarios.mockResolvedValueOnce({
+      content: [
+        { id: 1, nome: 'Alice Updated', email: 'alice@test.com', profile: 'ADMIN' },
+        USUARIOS[1],
+      ],
+      totalPages: 2,
+      totalElements: 12,
+      number: 0,
+      size: 10,
+    });
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
@@ -139,7 +164,13 @@ describe('UsuariosPage', () => {
     // Confirmação aparece
     expect(screen.getByText('Excluir?')).toBeInTheDocument();
 
-    mockFetchUsuarios.mockResolvedValueOnce([USUARIOS[1]]);
+    mockFetchUsuarios.mockResolvedValueOnce({
+      content: [USUARIOS[1]],
+      totalPages: 1,
+      totalElements: 1,
+      number: 0,
+      size: 10,
+    });
 
     await user.click(screen.getByText('Sim'));
 
@@ -178,5 +209,25 @@ describe('UsuariosPage', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
     expect(await screen.findByText('E-mail já cadastrado.')).toBeInTheDocument();
+  });
+
+  it('permite alterar itens por página', async () => {
+    const user = userEvent.setup();
+    render(<UsuariosPage />);
+
+    await screen.findByText('Alice');
+    mockFetchUsuarios.mockResolvedValueOnce({
+      content: [...USUARIOS],
+      totalPages: 1,
+      totalElements: 12,
+      number: 0,
+      size: 20,
+    });
+
+    await user.selectOptions(screen.getByLabelText('Itens por página'), '20');
+
+    await waitFor(() => {
+      expect(mockFetchUsuarios).toHaveBeenCalledWith('fake-token', 0, 20);
+    });
   });
 });
