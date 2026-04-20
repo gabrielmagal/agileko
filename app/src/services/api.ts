@@ -264,11 +264,20 @@ export interface MembroDto {
   email: string;
 }
 
+export interface ProjetoSettings {
+  validarResponsavelMembroProjeto: boolean;
+  validarLimiteWip: boolean;
+  limiteWip: number;
+  validarTransicaoConcluidoParaTodo: boolean;
+  validarFechamentoTarefaCriticaPorAdmin: boolean;
+}
+
 export interface Projeto {
   id: number;
   nome: string;
   descricao: string;
   membros: MembroDto[];
+  settings?: ProjetoSettings;
 }
 
 export interface ProjetoRequest {
@@ -311,6 +320,15 @@ export async function updateProjeto(token: string, id: number, data: ProjetoRequ
   });
   if (!res.ok) await handleApiError(res, 'Erro ao atualizar projeto.');
   return res.json() as Promise<Projeto>;
+}
+
+export async function updateProjetoSettings(token: string, id: number, data: ProjetoSettings): Promise<void> {
+  const res = await fetch(`${API_BASE}/projeto/${id}/settings`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) await handleApiError(res, 'Erro ao atualizar configurações do projeto.');
 }
 
 export async function deleteProjeto(token: string, id: number): Promise<void> {

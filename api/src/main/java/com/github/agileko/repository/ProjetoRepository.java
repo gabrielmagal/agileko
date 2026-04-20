@@ -13,7 +13,7 @@ import java.util.Optional;
 public interface ProjetoRepository extends JpaRepository<ProjetoEntity, Long> {
     List<ProjetoEntity> findByMembrosId(Long usuarioId);
     
-    @Query("SELECT p FROM ProjetoEntity p LEFT JOIN FETCH p.membros WHERE p.id = :id")
+    @Query("SELECT DISTINCT p FROM ProjetoEntity p LEFT JOIN FETCH p.membros LEFT JOIN FETCH p.settings WHERE p.id = :id")
     Optional<ProjetoEntity> findByIdWithMembros(@Param("id") Long id);
 }
 

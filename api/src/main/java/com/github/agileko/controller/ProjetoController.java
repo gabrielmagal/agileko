@@ -1,6 +1,7 @@
 package com.github.agileko.controller;
 
 import com.github.agileko.controller.dto.ProjetoDto;
+import com.github.agileko.controller.dto.ProjetoSettingsDto;
 import com.github.agileko.controller.dto.response.ProjetoResponseDto;
 import com.github.agileko.service.interfaces.ProjetoService;
 import jakarta.validation.Valid;
@@ -43,6 +44,11 @@ public class ProjetoController {
         return ResponseEntity.ok(projetoService.findById(id));
     }
 
+    @GetMapping("/{id}/settings")
+    public ResponseEntity<ProjetoSettingsDto> buscarSettings(@PathVariable Long id) {
+        return ResponseEntity.ok(projetoService.findSettingsByProjetoId(id));
+    }
+
     @GetMapping
     public ResponseEntity<Page<ProjetoResponseDto>> listarTodos(@PageableDefault(size = 20, sort = "nome") Pageable pageable) {
         return ResponseEntity.ok(projetoService.findAll(pageable));
@@ -64,6 +70,13 @@ public class ProjetoController {
             @PathVariable Long projetoId,
             @PathVariable Long usuarioId) {
         return ResponseEntity.ok(projetoService.removerMembro(projetoId, usuarioId));
+    }
+
+    @PatchMapping("/{id}/settings")
+    public ResponseEntity<ProjetoSettingsDto> atualizarSettings(
+            @PathVariable Long id,
+            @Valid @RequestBody ProjetoSettingsDto settingsDto) {
+        return ResponseEntity.ok(projetoService.updateSettings(id, settingsDto));
     }
 }
 

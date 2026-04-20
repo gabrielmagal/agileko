@@ -2,6 +2,7 @@ package com.github.agileko.service.validator;
 
 import com.github.agileko.exception.RegraDeNegocioException;
 import com.github.agileko.model.ProjetoEntity;
+import com.github.agileko.model.ProjetoSettingsEntity;
 import com.github.agileko.model.TarefaEntity;
 import com.github.agileko.model.UsuarioEntity;
 import com.github.agileko.model.enums.PrioridadeEnum;
@@ -16,8 +17,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class TarefaValidator {
 
-    private static final int WIP_LIMIT = 5;
-
     @Autowired
     private TarefaRepository tarefaRepository;
 
@@ -25,10 +24,16 @@ public class TarefaValidator {
      * Valida a criação de uma nova tarefa
      */
     public void validarCriacao(TarefaEntity tarefa) {
-        validarResponsavelMembroDoProjeto(tarefa);
+        ProjetoEntity projeto = tarefa.getProjeto();
+
+        if (isValidarResponsavelMembroDoProjeto(projeto)) {
+            validarResponsavelMembroDoProjeto(tarefa);
+        }
         
-        if (tarefa.getStatus() == StatusEnum.IN_PROGRESS && tarefa.getResponsavel() != null) {
-            validarLimiteWIP(tarefa.getResponsavel().getId(), null);
+        if (isValidarLimiteWip(projeto)
+                && tarefa.getStatus() == StatusEnum.IN_PROGRESS
+                && tarefa.getResponsavel() != null) {
+            validarLimiteWIP(tarefa.getResponsavel().getId(), null, projeto);
         }
     }
 
@@ -36,18 +41,24 @@ public class TarefaValidator {
      * Valida a atualização de uma tarefa existente
      */
     public void validarAtualizacao(TarefaEntity tarefaExistente, TarefaEntity tarefaAtualizada) {
-        validarResponsavelMembroDoProjeto(tarefaAtualizada);
+        ProjetoEntity projeto = getProjetoConfigurado(tarefaExistente, tarefaAtualizada);
+
+        if (isValidarResponsavelMembroDoProjeto(projeto)) {
+            validarResponsavelMembroDoProjeto(tarefaAtualizada);
+        }
         validarTransicaoDeStatus(tarefaExistente, tarefaAtualizada);
         validarFechamentoTarefaCritica(tarefaExistente, tarefaAtualizada);
         
         // Valida WIP limit se está mudando para IN_PROGRESS ou mudando de responsável
-        if (tarefaAtualizada.getStatus() == StatusEnum.IN_PROGRESS && tarefaAtualizada.getResponsavel() != null) {
+        if (isValidarLimiteWip(projeto)
+                && tarefaAtualizada.getStatus() == StatusEnum.IN_PROGRESS
+                && tarefaAtualizada.getResponsavel() != null) {
             boolean mudouParaInProgress = tarefaExistente.getStatus() != StatusEnum.IN_PROGRESS;
             boolean mudouResponsavel = tarefaExistente.getResponsavel() == null || 
                     !tarefaExistente.getResponsavel().getId().equals(tarefaAtualizada.getResponsavel().getId());
             
             if (mudouParaInProgress || mudouResponsavel) {
-                validarLimiteWIP(tarefaAtualizada.getResponsavel().getId(), tarefaExistente.getId());
+                validarLimiteWIP(tarefaAtualizada.getResponsavel().getId(), tarefaExistente.getId(), projeto);
             }
         }
     }
@@ -61,14 +72,18 @@ public class TarefaValidator {
         tarefaSimulada.setPrioridade(tarefaExistente.getPrioridade());
         tarefaSimulada.setResponsavel(tarefaExistente.getResponsavel());
         tarefaSimulada.setProjeto(tarefaExistente.getProjeto());
+
+        ProjetoEntity projeto = tarefaExistente.getProjeto();
         
         validarTransicaoDeStatus(tarefaExistente, tarefaSimulada);
         validarFechamentoTarefaCritica(tarefaExistente, tarefaSimulada);
         
         // Valida WIP limit se está mudando para IN_PROGRESS
-        if (novoStatus == StatusEnum.IN_PROGRESS && tarefaExistente.getResponsavel() != null) {
+        if (isValidarLimiteWip(projeto)
+                && novoStatus == StatusEnum.IN_PROGRESS
+                && tarefaExistente.getResponsavel() != null) {
             if (tarefaExistente.getStatus() != StatusEnum.IN_PROGRESS) {
-                validarLimiteWIP(tarefaExistente.getResponsavel().getId(), tarefaExistente.getId());
+                validarLimiteWIP(tarefaExistente.getResponsavel().getId(), tarefaExistente.getId(), projeto);
             }
         }
     }
@@ -79,8 +94,11 @@ public class TarefaValidator {
     private void validarTransicaoDeStatus(TarefaEntity tarefaExistente, TarefaEntity tarefaAtualizada) {
         StatusEnum statusAtual = tarefaExistente.getStatus();
         StatusEnum novoStatus = tarefaAtualizada.getStatus();
+        ProjetoEntity projeto = getProjetoConfigurado(tarefaExistente, tarefaAtualizada);
         
-        if (statusAtual == StatusEnum.DONE && novoStatus == StatusEnum.TODO) {
+        if (isValidarTransicaoConcluidoParaTodo(projeto)
+                && statusAtual == StatusEnum.DONE
+                && novoStatus == StatusEnum.TODO) {
             throw new RegraDeNegocioException(
                 "Transição de status inválida: uma tarefa DONE não pode voltar para TODO. " +
                 "Apenas transição para IN_PROGRESS é permitida."
@@ -120,8 +138,9 @@ public class TarefaValidator {
         boolean estaMudandoParaDone = tarefaExistente.getStatus() != StatusEnum.DONE && 
                                        tarefaAtualizada.getStatus() == StatusEnum.DONE;
         boolean ehCritica = tarefaExistente.getPrioridade() == PrioridadeEnum.CRITICAL;
+        ProjetoEntity projeto = getProjetoConfigurado(tarefaExistente, tarefaAtualizada);
         
-        if (estaMudandoParaDone && ehCritica) {
+        if (isValidarFechamentoTarefaCriticaPorAdmin(projeto) && estaMudandoParaDone && ehCritica) {
             UsuarioEntity usuarioLogado = getUsuarioLogado();
             
             if (usuarioLogado == null) {
@@ -136,7 +155,6 @@ public class TarefaValidator {
                 );
             }
             
-            ProjetoEntity projeto = tarefaExistente.getProjeto();
             if (projeto != null) {
                 boolean ehMembroDoProjeto = projeto.getMembros().stream()
                         .anyMatch(membro -> membro.getId().equals(usuarioLogado.getId()));
@@ -151,24 +169,52 @@ public class TarefaValidator {
     }
 
     /**
-     * Não permitir mais de 5 tarefas IN_PROGRESS por responsável (WIP limit)
+     * Não permitir mais tarefas IN_PROGRESS do que o limite configurado por projeto
      */
-    private void validarLimiteWIP(Long responsavelId, Long tarefaIdExcluir) {
+    private void validarLimiteWIP(Long responsavelId, Long tarefaIdExcluir, ProjetoEntity projeto) {
+        int limiteWip = getSettings(projeto).getLimiteWip();
+
         long tarefasInProgress = tarefaRepository.findByResponsavelIdAndStatus(responsavelId, StatusEnum.IN_PROGRESS)
                 .stream()
-                .filter(t -> !t.getId().equals(tarefaIdExcluir))
+                .filter(t -> !java.util.Objects.equals(t.getId(), tarefaIdExcluir))
                 .count();
         
-        if (tarefasInProgress >= WIP_LIMIT) {
+        if (tarefasInProgress >= limiteWip) {
             throw new RegraDeNegocioException(
                 String.format(
                     "Limite de trabalho em progresso (WIP) excedido: o responsável já possui %d tarefas IN_PROGRESS. " +
                     "O limite máximo é de %d tarefas simultâneas. " +
                     "Conclua algumas tarefas antes de iniciar novas.",
-                    tarefasInProgress, WIP_LIMIT
+                    tarefasInProgress, limiteWip
                 )
             );
         }
+    }
+
+    private ProjetoEntity getProjetoConfigurado(TarefaEntity tarefaExistente, TarefaEntity tarefaAtualizada) {
+        return tarefaAtualizada.getProjeto() != null ? tarefaAtualizada.getProjeto() : tarefaExistente.getProjeto();
+    }
+
+    private ProjetoSettingsEntity getSettings(ProjetoEntity projeto) {
+        return projeto != null && projeto.getSettings() != null
+                ? projeto.getSettings()
+                : ProjetoSettingsEntity.criarPadrao();
+    }
+
+    private boolean isValidarResponsavelMembroDoProjeto(ProjetoEntity projeto) {
+        return getSettings(projeto).isValidarResponsavelMembroProjeto();
+    }
+
+    private boolean isValidarLimiteWip(ProjetoEntity projeto) {
+        return getSettings(projeto).isValidarLimiteWip();
+    }
+
+    private boolean isValidarTransicaoConcluidoParaTodo(ProjetoEntity projeto) {
+        return getSettings(projeto).isValidarTransicaoConcluidoParaTodo();
+    }
+
+    private boolean isValidarFechamentoTarefaCriticaPorAdmin(ProjetoEntity projeto) {
+        return getSettings(projeto).isValidarFechamentoTarefaCriticaPorAdmin();
     }
 
     /**

@@ -2,6 +2,7 @@ package com.github.agileko.service.validator;
 
 import com.github.agileko.exception.RegraDeNegocioException;
 import com.github.agileko.model.ProjetoEntity;
+import com.github.agileko.model.ProjetoSettingsEntity;
 import com.github.agileko.model.TarefaEntity;
 import com.github.agileko.model.UsuarioEntity;
 import com.github.agileko.model.enums.PrioridadeEnum;
@@ -66,6 +67,7 @@ class TarefaValidatorTest {
         membros.add(usuario);
         membros.add(admin);
         projeto.setMembros(membros);
+        projeto.setSettings(ProjetoSettingsEntity.criarPadrao());
     }
 
     @Test
@@ -112,6 +114,16 @@ class TarefaValidatorTest {
     }
 
     @Test
+    void devePermitirTransicaoDeDoneParaTodoQuandoValidacaoDesabilitadaNoProjeto() {
+        projeto.getSettings().setValidarTransicaoConcluidoParaTodo(false);
+
+        TarefaEntity tarefaExistente = criarTarefa(StatusEnum.DONE, PrioridadeEnum.MEDIUM);
+        TarefaEntity tarefaAtualizada = criarTarefa(StatusEnum.TODO, PrioridadeEnum.MEDIUM);
+
+        assertDoesNotThrow(() -> tarefaValidator.validarAtualizacao(tarefaExistente, tarefaAtualizada));
+    }
+
+    @Test
     void devePermitirAdminDoProjetoFecharTarefaCritical() {
         configurarUsuarioLogado(admin);
 
@@ -135,6 +147,16 @@ class TarefaValidatorTest {
 
         assertTrue(exception.getMessage().contains("ADMIN"));
         assertTrue(exception.getMessage().contains("CRITICAL"));
+    }
+
+    @Test
+    void devePermitirFecharTarefaCriticalQuandoValidacaoDesabilitadaNoProjeto() {
+        projeto.getSettings().setValidarFechamentoTarefaCriticaPorAdmin(false);
+
+        TarefaEntity tarefaExistente = criarTarefa(StatusEnum.IN_PROGRESS, PrioridadeEnum.CRITICAL);
+        TarefaEntity tarefaAtualizada = criarTarefa(StatusEnum.DONE, PrioridadeEnum.CRITICAL);
+
+        assertDoesNotThrow(() -> tarefaValidator.validarAtualizacao(tarefaExistente, tarefaAtualizada));
     }
 
     @Test
@@ -188,6 +210,33 @@ class TarefaValidatorTest {
 
         assertTrue(exception.getMessage().contains("WIP"));
         assertTrue(exception.getMessage().contains("5"));
+    }
+
+    @Test
+    void devePermitirCriacaoQuandoValidacaoWipEstiverDesabilitadaNoProjeto() {
+        projeto.getSettings().setValidarLimiteWip(false);
+
+        TarefaEntity tarefa = criarTarefa(StatusEnum.IN_PROGRESS, PrioridadeEnum.MEDIUM);
+
+        assertDoesNotThrow(() -> tarefaValidator.validarCriacao(tarefa));
+        verify(tarefaRepository, never()).findByResponsavelIdAndStatus(usuario.getId(), StatusEnum.IN_PROGRESS);
+    }
+
+    @Test
+    void deveAplicarLimiteWipConfiguradoNoProjeto() {
+        projeto.getSettings().setLimiteWip(2);
+
+        TarefaEntity tarefa = criarTarefa(StatusEnum.IN_PROGRESS, PrioridadeEnum.MEDIUM);
+
+        when(tarefaRepository.findByResponsavelIdAndStatus(usuario.getId(), StatusEnum.IN_PROGRESS))
+                .thenReturn(criarListaDeTarefas(2));
+
+        RegraDeNegocioException exception = assertThrows(
+                RegraDeNegocioException.class,
+                () -> tarefaValidator.validarCriacao(tarefa)
+        );
+
+        assertTrue(exception.getMessage().contains("2 tarefas simultâneas"));
     }
 
     @Test
@@ -263,6 +312,20 @@ class TarefaValidatorTest {
         );
 
         assertTrue(exception.getMessage().contains("não é membro do projeto"));
+    }
+
+    @Test
+    void devePermitirResponsavelNaoMembroQuandoValidacaoDesabilitadaNoProjeto() {
+        projeto.getSettings().setValidarResponsavelMembroProjeto(false);
+
+        UsuarioEntity usuarioNaoMembro = new UsuarioEntity();
+        usuarioNaoMembro.setId(99L);
+        usuarioNaoMembro.setNome("Usuário Não Membro");
+
+        TarefaEntity tarefa = criarTarefa(StatusEnum.TODO, PrioridadeEnum.MEDIUM);
+        tarefa.setResponsavel(usuarioNaoMembro);
+
+        assertDoesNotThrow(() -> tarefaValidator.validarCriacao(tarefa));
     }
 
     @Test

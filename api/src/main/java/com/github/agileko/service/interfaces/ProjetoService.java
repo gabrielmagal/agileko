@@ -1,6 +1,7 @@
 package com.github.agileko.service.interfaces;
 
 import com.github.agileko.controller.dto.ProjetoDto;
+import com.github.agileko.controller.dto.ProjetoSettingsDto;
 import com.github.agileko.controller.dto.response.ProjetoResponseDto;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,5 +17,7 @@ public interface ProjetoService {
     void delete(Long id);
     ProjetoResponseDto adicionarMembro(Long projetoId, Long usuarioId);
     ProjetoResponseDto removerMembro(Long projetoId, Long usuarioId);
+    ProjetoSettingsDto findSettingsByProjetoId(Long projetoId);
+    ProjetoSettingsDto updateSettings(Long projetoId, ProjetoSettingsDto settingsDto);
 }
 

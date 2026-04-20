@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import RelatorioModal from '../relatorio/RelatorioModal';
@@ -6,14 +6,31 @@ import {
   fetchProjetos,
   createProjeto,
   updateProjeto,
+  updateProjetoSettings,
   deleteProjeto,
   adicionarMembro,
   removerMembro,
   fetchUsuarios,
   type Projeto,
+  type ProjetoSettings,
   type Usuario,
 } from '../../services/api';
 import './ProjetoPage.css';
+
+const DEFAULT_PROJETO_SETTINGS: ProjetoSettings = {
+  validarResponsavelMembroProjeto: true,
+  validarLimiteWip: true,
+  limiteWip: 5,
+  validarTransicaoConcluidoParaTodo: true,
+  validarFechamentoTarefaCriticaPorAdmin: true,
+};
+
+function buildProjetoSettingsForm(settings?: ProjetoSettings): ProjetoSettings {
+  return {
+    ...DEFAULT_PROJETO_SETTINGS,
+    ...settings,
+  };
+}
 
 export default function ProjetosPage() {
   const { token, logout, userEmail } = useAuth();
@@ -29,6 +46,16 @@ export default function ProjetosPage() {
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
 
+  /* settings modal */
+  const [settingsModalProject, setSettingsModalProject] = useState<Projeto | null>(null);
+  const [settingsForm, setSettingsForm] = useState<ProjetoSettings>(DEFAULT_PROJETO_SETTINGS);
+  const [settingsError, setSettingsError] = useState('');
+  const [savingSettings, setSavingSettings] = useState(false);
+
+  /* toast */
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   /* members panel */
   const [membrosProjetoId, setMembrosProjetoId] = useState<number | null>(null);
   const [addingMembro, setAddingMembro] = useState(false);
@@ -38,6 +65,14 @@ export default function ProjetosPage() {
 
   /* relatorio */
   const [relatorioProjetoId, setRelatorioProjetoId] = useState<number | null>(null);
+
+  function showToast(message: string) {
+    setToast(message);
+    if (toastTimer.current !== null) {
+      clearTimeout(toastTimer.current);
+    }
+    toastTimer.current = setTimeout(() => setToast(''), 4000);
+  }
 
   function load() {
     if (!token) return;
@@ -53,6 +88,12 @@ export default function ProjetosPage() {
 
   useEffect(() => { load(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => () => {
+    if (toastTimer.current !== null) {
+      clearTimeout(toastTimer.current);
+    }
+  }, []);
+
   /* ── project CRUD ── */
 
   function openCreate() {
@@ -67,6 +108,12 @@ export default function ProjetosPage() {
     setForm({ nome: p.nome, descricao: p.descricao });
     setModalError('');
     setModalOpen(true);
+  }
+
+  function openSettings(p: Projeto) {
+    setSettingsModalProject(p);
+    setSettingsForm(buildProjetoSettingsForm(p.settings));
+    setSettingsError('');
   }
 
   async function handleSave(e: FormEvent) {
@@ -103,6 +150,31 @@ export default function ProjetosPage() {
     } catch (err) {
       if (err instanceof Error && err.message === 'UNAUTHORIZED') { logout(); return; }
       setError(err instanceof Error ? err.message : 'Erro ao excluir.');
+    }
+  }
+
+  async function handleSaveSettings(e: FormEvent) {
+    e.preventDefault();
+    if (!token || !settingsModalProject) return;
+
+    if (settingsForm.limiteWip < 1) {
+      setSettingsError('Limite WIP deve ser maior que zero.');
+      return;
+    }
+
+    setSavingSettings(true);
+    setSettingsError('');
+
+    try {
+      await updateProjetoSettings(token, settingsModalProject.id, settingsForm);
+      setSettingsModalProject(null);
+      showToast('Configurações do projeto salvas com sucesso.');
+      load();
+    } catch (err) {
+      if (err instanceof Error && err.message === 'UNAUTHORIZED') { logout(); return; }
+      setSettingsError(err instanceof Error ? err.message : 'Erro ao salvar configurações.');
+    } finally {
+      setSavingSettings(false);
     }
   }
 
@@ -169,6 +241,9 @@ export default function ProjetosPage() {
               <div className="proj-card-header">
                 <h3 className="proj-card-title">{p.nome}</h3>
                 <div className="proj-card-actions">
+                  <button className="proj-icon-btn" onClick={() => openSettings(p)} title="Settings">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82L4.21 7.1a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                  </button>
                   <button className="proj-icon-btn" onClick={() => openEdit(p)} title="Editar">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
                   </button>
@@ -298,8 +373,101 @@ export default function ProjetosPage() {
         </div>
       )}
 
+      {settingsModalProject && (
+        <div className="modal-overlay" onClick={() => setSettingsModalProject(null)}>
+          <form className="modal-card modal-card--settings" onClick={e => e.stopPropagation()} onSubmit={handleSaveSettings}>
+            <h2 className="modal-title">Settings do Projeto</h2>
+            <p className="modal-subtitle">{settingsModalProject.nome}</p>
+
+            {settingsError && <div className="modal-error">{settingsError}</div>}
+
+            <div className="settings-grid">
+              <label className="settings-toggle">
+                <div>
+                  <span className="settings-toggle-title">Responsável deve ser membro</span>
+                  <span className="settings-toggle-desc">Impede atribuição de tarefa para quem não faz parte do projeto.</span>
+                </div>
+                <input
+                  type="checkbox"
+                  aria-label="Responsável deve ser membro"
+                  checked={settingsForm.validarResponsavelMembroProjeto}
+                  onChange={e => setSettingsForm(current => ({ ...current, validarResponsavelMembroProjeto: e.target.checked }))}
+                />
+              </label>
+
+              <label className="settings-toggle">
+                <div>
+                  <span className="settings-toggle-title">Validar limite WIP</span>
+                  <span className="settings-toggle-desc">Bloqueia excesso de tarefas em andamento acima do limite definido.</span>
+                </div>
+                <input
+                  type="checkbox"
+                  aria-label="Validar limite WIP"
+                  checked={settingsForm.validarLimiteWip}
+                  onChange={e => setSettingsForm(current => ({ ...current, validarLimiteWip: e.target.checked }))}
+                />
+              </label>
+
+              <label className="field">
+                <span className="field-label">Limite WIP</span>
+                <div className="field-input-wrap">
+                  <input
+                    type="number"
+                    aria-label="Limite WIP"
+                    min={1}
+                    value={settingsForm.limiteWip}
+                    onChange={e => setSettingsForm(current => ({ ...current, limiteWip: Number(e.target.value) || 0 }))}
+                  />
+                </div>
+              </label>
+
+              <label className="settings-toggle">
+                <div>
+                  <span className="settings-toggle-title">Validar transição de Concluído para Todo</span>
+                  <span className="settings-toggle-desc">Exige regra ativa para permitir retorno de tarefas concluídas ao backlog.</span>
+                </div>
+                <input
+                  type="checkbox"
+                  aria-label="Validar transição de Concluído para Todo"
+                  checked={settingsForm.validarTransicaoConcluidoParaTodo}
+                  onChange={e => setSettingsForm(current => ({ ...current, validarTransicaoConcluidoParaTodo: e.target.checked }))}
+                />
+              </label>
+
+              <label className="settings-toggle">
+                <div>
+                  <span className="settings-toggle-title">Fechamento de tarefa crítica por admin</span>
+                  <span className="settings-toggle-desc">Permite restringir o fechamento de tarefas críticas para administradores.</span>
+                </div>
+                <input
+                  type="checkbox"
+                  aria-label="Fechamento de tarefa crítica por admin"
+                  checked={settingsForm.validarFechamentoTarefaCriticaPorAdmin}
+                  onChange={e => setSettingsForm(current => ({ ...current, validarFechamentoTarefaCriticaPorAdmin: e.target.checked }))}
+                />
+              </label>
+            </div>
+
+            <div className="modal-actions">
+              <button type="button" className="modal-btn-cancel" onClick={() => setSettingsModalProject(null)}>Cancelar</button>
+              <button type="submit" className="modal-btn-save" disabled={savingSettings}>
+                {savingSettings ? <span className="spinner" /> : 'Salvar'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {relatorioProjetoId !== null && token && (
         <RelatorioModal token={token} projetoId={relatorioProjetoId} onClose={() => setRelatorioProjetoId(null)} />
+      )}
+
+      {toast && (
+        <div className="proj-toast" onClick={() => setToast('')}>
+          <span className="proj-toast-icon">✓</span>
+          <span className="proj-toast-msg">{toast}</span>
+          <button className="proj-toast-close" aria-label="Fechar notificação">×</button>
+        </div>
       )}
     </div>
   );

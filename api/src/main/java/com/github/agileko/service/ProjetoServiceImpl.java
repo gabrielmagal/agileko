@@ -2,10 +2,13 @@ package com.github.agileko.service;
 
 import com.github.agileko.controller.dto.MembroDto;
 import com.github.agileko.controller.dto.ProjetoDto;
+import com.github.agileko.controller.dto.ProjetoSettingsDto;
 import com.github.agileko.controller.dto.response.ProjetoResponseDto;
+import com.github.agileko.exception.RegraDeNegocioException;
 import com.github.agileko.exception.ProjetoNaoEncontradoException;
 import com.github.agileko.exception.UsuarioNaoEncontradoException;
 import com.github.agileko.model.ProjetoEntity;
+import com.github.agileko.model.ProjetoSettingsEntity;
 import com.github.agileko.model.UsuarioEntity;
 import com.github.agileko.repository.ProjetoRepository;
 import com.github.agileko.repository.UsuarioRepository;
@@ -37,6 +40,7 @@ public class ProjetoServiceImpl implements ProjetoService {
         projeto.setNome(projetoDto.getNome());
         projeto.setDescricao(projetoDto.getDescricao());
         projeto.setMembros(new HashSet<>());
+        aplicarSettings(projeto, projetoDto.getSettings());
         
         if ((projetoDto.getMembrosIds() != null && !projetoDto.getMembrosIds().isEmpty())) {
             Set<UsuarioEntity> membros = projetoDto.getMembrosIds().stream()
@@ -58,11 +62,12 @@ public class ProjetoServiceImpl implements ProjetoService {
     @Override
     @Transactional
     public ProjetoResponseDto update(Long id, ProjetoDto projetoDto) {
-        ProjetoEntity projeto = projetoRepository.findById(id)
+        ProjetoEntity projeto = projetoRepository.findByIdWithMembros(id)
                 .orElseThrow(() -> new ProjetoNaoEncontradoException(id));
         
         projeto.setNome(projetoDto.getNome());
         projeto.setDescricao(projetoDto.getDescricao());
+        aplicarSettings(projeto, projetoDto.getSettings());
         
         if (projetoDto.getMembrosIds() != null) {
             Set<UsuarioEntity> membros = projetoDto.getMembrosIds().stream()
@@ -84,7 +89,7 @@ public class ProjetoServiceImpl implements ProjetoService {
     @Override
     @Transactional
     public ProjetoResponseDto adicionarMembro(Long projetoId, Long usuarioId) {
-        ProjetoEntity projeto = projetoRepository.findById(projetoId)
+        ProjetoEntity projeto = projetoRepository.findByIdWithMembros(projetoId)
                 .orElseThrow(() -> new ProjetoNaoEncontradoException(projetoId));
 
         UsuarioEntity usuario = usuarioRepository.findById(usuarioId)
@@ -97,7 +102,7 @@ public class ProjetoServiceImpl implements ProjetoService {
     @Override
     @Transactional(readOnly = true)
     public ProjetoResponseDto findById(Long id) {
-        return projetoRepository.findById(id)
+        return projetoRepository.findByIdWithMembros(id)
                 .map(this::toResponseDto)
                 .orElseThrow(() -> new ProjetoNaoEncontradoException(id));
     }
@@ -120,7 +125,7 @@ public class ProjetoServiceImpl implements ProjetoService {
     @Override
     @Transactional
     public void delete(Long id) {
-        ProjetoEntity projeto = projetoRepository.findById(id)
+        ProjetoEntity projeto = projetoRepository.findByIdWithMembros(id)
                 .orElseThrow(() -> new ProjetoNaoEncontradoException(id));
         projetoRepository.delete(projeto);
     }
@@ -128,7 +133,7 @@ public class ProjetoServiceImpl implements ProjetoService {
     @Override
     @Transactional
     public ProjetoResponseDto removerMembro(Long projetoId, Long usuarioId) {
-        ProjetoEntity projeto = projetoRepository.findById(projetoId)
+        ProjetoEntity projeto = projetoRepository.findByIdWithMembros(projetoId)
                 .orElseThrow(() -> new ProjetoNaoEncontradoException(projetoId));
 
         usuarioRepository.findById(usuarioId)
@@ -136,6 +141,76 @@ public class ProjetoServiceImpl implements ProjetoService {
         
         projeto.getMembros().removeIf(membro -> membro.getId().equals(usuarioId));
         return toResponseDto(projetoRepository.save(projeto));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProjetoSettingsDto findSettingsByProjetoId(Long projetoId) {
+        ProjetoEntity projeto = projetoRepository.findByIdWithMembros(projetoId)
+                .orElseThrow(() -> new ProjetoNaoEncontradoException(projetoId));
+        return getOrCreateSettings(projeto).toDto();
+    }
+
+    @Override
+    @Transactional
+    public ProjetoSettingsDto updateSettings(Long projetoId, ProjetoSettingsDto settingsDto) {
+        ProjetoEntity projeto = projetoRepository.findByIdWithMembros(projetoId)
+                .orElseThrow(() -> new ProjetoNaoEncontradoException(projetoId));
+
+        aplicarSettings(projeto, settingsDto);
+
+        ProjetoEntity projetoSalvo = projetoRepository.save(projeto);
+        return getOrCreateSettings(projetoSalvo).toDto();
+    }
+
+    private void aplicarSettings(ProjetoEntity projeto, ProjetoSettingsDto settingsDto) {
+        ProjetoSettingsEntity settings = getOrCreateSettings(projeto);
+
+        if (settingsDto != null) {
+            settings.setValidarResponsavelMembroProjeto(resolveBoolean(
+                    settingsDto.getValidarResponsavelMembroProjeto(),
+                    settings.isValidarResponsavelMembroProjeto()
+            ));
+            settings.setValidarLimiteWip(resolveBoolean(
+                    settingsDto.getValidarLimiteWip(),
+                    settings.isValidarLimiteWip()
+            ));
+            settings.setLimiteWip(resolveInteger(settingsDto.getLimiteWip(), settings.getLimiteWip()));
+            settings.setValidarTransicaoConcluidoParaTodo(resolveBoolean(
+                    settingsDto.getValidarTransicaoConcluidoParaTodo(),
+                    settings.isValidarTransicaoConcluidoParaTodo()
+            ));
+            settings.setValidarFechamentoTarefaCriticaPorAdmin(resolveBoolean(
+                    settingsDto.getValidarFechamentoTarefaCriticaPorAdmin(),
+                    settings.isValidarFechamentoTarefaCriticaPorAdmin()
+            ));
+        }
+
+        validarSettings(settings);
+        projeto.setSettings(settings);
+    }
+
+    private ProjetoSettingsEntity getOrCreateSettings(ProjetoEntity projeto) {
+        ProjetoSettingsEntity settings = projeto.getSettings();
+        if (settings == null) {
+            settings = ProjetoSettingsEntity.criarPadrao();
+            projeto.setSettings(settings);
+        }
+        return settings;
+    }
+
+    private boolean resolveBoolean(Boolean novoValor, boolean valorAtual) {
+        return novoValor != null ? novoValor : valorAtual;
+    }
+
+    private int resolveInteger(Integer novoValor, int valorAtual) {
+        return novoValor != null ? novoValor : valorAtual;
+    }
+
+    private void validarSettings(ProjetoSettingsEntity settings) {
+        if (settings.getLimiteWip() < 1) {
+            throw new RegraDeNegocioException("O limite WIP configurado para o projeto deve ser maior que zero.");
+        }
     }
 
     private ProjetoResponseDto toResponseDto(ProjetoEntity entity) {
@@ -152,6 +227,7 @@ public class ProjetoServiceImpl implements ProjetoService {
                 .nome(entity.getNome())
                 .descricao(entity.getDescricao())
                 .membros(membros)
+                .settings(getOrCreateSettings(entity).toDto())
                 .build();
     }
 }

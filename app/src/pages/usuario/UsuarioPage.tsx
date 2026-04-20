@@ -153,10 +153,10 @@ export default function UsuariosPage() {
               <tbody>
                 {usuarios.map(u => (
                   <tr key={u.id}>
-                    <td>{u.id}</td>
-                    <td>{u.nome}</td>
-                    <td>{u.email}</td>
-                    <td>
+                    <td className="usr-col-id">{u.id}</td>
+                    <td className="usr-col-name">{u.nome}</td>
+                    <td className="usr-col-email">{u.email}</td>
+                    <td className="usr-col-profile">
                       <span className={`usr-badge ${u.profile.toLowerCase()}`}>
                         {profileLabel(u.profile)}
                       </span>
@@ -182,13 +182,27 @@ export default function UsuariosPage() {
               </tbody>
             </table>
             <div className="usr-pagination">
-              <button className="usr-pg-btn" disabled={page === 0} onClick={() => loadUsuarios(page - 1, size)}>&lt; Anterior</button>
-              <span className="usr-pg-info">Página <b>{page + 1}</b> de <b>{totalPages}</b></span>
-              <button className="usr-pg-btn" disabled={page + 1 >= totalPages} onClick={() => loadUsuarios(page + 1, size)}>Próxima &gt;</button>
-              <select className="usr-pg-select" value={size} onChange={e => { setSize(Number(e.target.value)); loadUsuarios(0, Number(e.target.value)); }}>
-                {[5, 10, 20, 50].map(s => <option key={s} value={s}>{s} por página</option>)}
-              </select>
-              <span className="usr-pg-total">Total: <b>{totalElements}</b></span>
+              <div className="usr-pg-summary">
+                <span className="usr-pg-total">Total: <b>{totalElements}</b></span>
+                <span className="usr-pg-info">Página <b>{page + 1}</b> de <b>{totalPages}</b></span>
+              </div>
+              <div className="usr-pg-controls">
+                <label className="usr-pg-size">
+                  <span>Itens por página</span>
+                  <select
+                    aria-label="Itens por página"
+                    className="usr-pg-select"
+                    value={size}
+                    onChange={e => { setSize(Number(e.target.value)); loadUsuarios(0, Number(e.target.value)); }}
+                  >
+                    {[5, 10, 20, 50].map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </label>
+                <div className="usr-pg-nav">
+                  <button className="usr-pg-btn" disabled={page === 0} onClick={() => loadUsuarios(page - 1, size)}>&lt; Anterior</button>
+                  <button className="usr-pg-btn" disabled={page + 1 >= totalPages} onClick={() => loadUsuarios(page + 1, size)}>Próxima &gt;</button>
+                </div>
+              </div>
             </div>
           </div>
         )}

@@ -2,6 +2,7 @@ package com.github.agileko.controller;
 
 import com.github.agileko.AgilekoApplication;
 import com.github.agileko.controller.dto.ProjetoDto;
+import com.github.agileko.controller.dto.ProjetoSettingsDto;
 import com.github.agileko.controller.dto.UsuarioDto;
 import com.github.agileko.controller.dto.response.ProjetoResponseDto;
 import com.github.agileko.controller.dto.response.UsuarioResponseDto;
@@ -84,6 +85,10 @@ public class ProjetoControllerTest {
         ProjetoDto projetoDto = new ProjetoDto();
         projetoDto.setNome("Projeto Teste");
         projetoDto.setDescricao("Descrição de teste");
+        projetoDto.setSettings(ProjetoSettingsDto.builder()
+                .validarLimiteWip(false)
+                .limiteWip(3)
+                .build());
 
         MvcResult resultProjeto = mockMvc.perform(post("/projeto")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -91,6 +96,8 @@ public class ProjetoControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.nome").value("Projeto Teste"))
                 .andExpect(jsonPath("$.descricao").value("Descrição de teste"))
+                .andExpect(jsonPath("$.settings.validarLimiteWip").value(false))
+                .andExpect(jsonPath("$.settings.limiteWip").value(3))
                 .andReturn();
 
         ProjetoResponseDto projetoSalvo = objectMapper.readValue(resultProjeto.getResponse().getContentAsString(), ProjetoResponseDto.class);
@@ -100,6 +107,7 @@ public class ProjetoControllerTest {
                 .andExpect(jsonPath("$.id").value(projetoSalvo.getId()))
                 .andExpect(jsonPath("$.nome").value("Projeto Teste"))
                 .andExpect(jsonPath("$.descricao").value("Descrição de teste"))
+                .andExpect(jsonPath("$.settings.validarLimiteWip").value(false))
                 .andReturn();
 
         projetoSalvo = objectMapper.readValue(resultProjeto.getResponse().getContentAsString(), ProjetoResponseDto.class);
@@ -112,12 +120,31 @@ public class ProjetoControllerTest {
                         .content(objectMapper.writeValueAsString(projetoSalvo)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Projeto Teste Atualizado"))
-                .andExpect(jsonPath("$.descricao").value("Descrição de teste atualizada"));
+                .andExpect(jsonPath("$.descricao").value("Descrição de teste atualizada"))
+                .andExpect(jsonPath("$.settings.validarLimiteWip").value(false));
 
         mockMvc.perform(get("/projeto/{id}", projetoSalvo.getId()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Projeto Teste Atualizado"))
-                .andExpect(jsonPath("$.descricao").value("Descrição de teste atualizada"));
+                .andExpect(jsonPath("$.descricao").value("Descrição de teste atualizada"))
+                .andExpect(jsonPath("$.settings.limiteWip").value(3));
+
+        mockMvc.perform(get("/projeto/{id}/settings", projetoSalvo.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.validarLimiteWip").value(false))
+                .andExpect(jsonPath("$.limiteWip").value(3));
+
+        mockMvc.perform(patch("/projeto/{id}/settings", projetoSalvo.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(ProjetoSettingsDto.builder()
+                                .validarLimiteWip(true)
+                                .limiteWip(6)
+                                .validarTransicaoConcluidoParaTodo(false)
+                                .build())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.validarLimiteWip").value(true))
+                .andExpect(jsonPath("$.limiteWip").value(6))
+                .andExpect(jsonPath("$.validarTransicaoConcluidoParaTodo").value(false));
 
         mockMvc.perform(post("/projeto/{projetoId}/membros/{usuarioId}", projetoSalvo.getId(), usuarioSalvo.getId())
                         .contentType(MediaType.APPLICATION_JSON))

@@ -333,20 +333,35 @@ public class TarefaServiceImpl implements TarefaService {
     @Override
     @Transactional
     public TarefaResponseDto atribuirResponsavel(Long id, Long responsavelId) {
-        TarefaEntity tarefa = tarefaRepository.findById(id)
+        TarefaEntity tarefa = tarefaRepository.findByIdWithProjetoAndMembros(id)
                 .orElseThrow(() -> new TarefaNaoEncontradaException(id));
 
         String responsavelAnterior = tarefa.getResponsavel() != null
                 ? tarefa.getResponsavel().getNome() + " (ID: " + tarefa.getResponsavel().getId() + ")"
                 : null;
 
+        TarefaEntity tarefaAtualizada = TarefaEntity.builder()
+                .id(tarefa.getId())
+                .titulo(tarefa.getTitulo())
+                .descricao(tarefa.getDescricao())
+                .status(tarefa.getStatus())
+                .prioridade(tarefa.getPrioridade())
+                .prazo(tarefa.getPrazo())
+                .projeto(tarefa.getProjeto())
+                .responsavel(tarefa.getResponsavel())
+                .build();
+
         if (responsavelId != null) {
             UsuarioEntity responsavel = usuarioRepository.findById(responsavelId)
                     .orElseThrow(() -> new UsuarioNaoEncontradoException(responsavelId));
-            tarefa.setResponsavel(responsavel);
+            tarefaAtualizada.setResponsavel(responsavel);
         } else {
-            tarefa.setResponsavel(null);
+            tarefaAtualizada.setResponsavel(null);
         }
+
+        tarefaValidator.validarAtualizacao(tarefa, tarefaAtualizada);
+
+        tarefa.setResponsavel(tarefaAtualizada.getResponsavel());
 
         TarefaEntity salva = tarefaRepository.save(tarefa);
 

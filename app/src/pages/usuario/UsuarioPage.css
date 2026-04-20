@@ -2,67 +2,122 @@
 .usr-pagination {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
-  justify-content: flex-end;
   margin-top: 1.2rem;
-  padding: 0.5rem 0;
-  background: none;
+  padding: 1rem 1.1rem 1.15rem;
+  border-top: 1px solid rgba(255,255,255,0.08);
+  background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.015) 100%);
 }
 .usr-pg-btn {
-  padding: 0.45rem 1.1rem;
-  border: none;
-  border-radius: 10px;
+  padding: 0.62rem 1rem;
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 14px;
   font-size: 0.88rem;
   font-weight: 600;
   font-family: inherit;
   color: #fff;
   cursor: pointer;
-  background: linear-gradient(135deg, #6c63ff 0%, #a855f7 100%);
-  box-shadow: 0 2px 8px rgba(108,99,255,0.18);
+  background: linear-gradient(135deg, rgba(96, 165, 250, 0.28) 0%, rgba(34, 211, 238, 0.24) 100%);
+  box-shadow: 0 10px 18px rgba(8, 20, 38, 0.16);
   transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
 }
 .usr-pg-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
-  background: rgba(108,99,255,0.12);
+  background: rgba(255,255,255,0.06);
 }
 .usr-pg-btn:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(108,99,255,0.28);
+  box-shadow: 0 14px 22px rgba(14, 34, 56, 0.24);
 }
 .usr-pg-select {
-  padding: 0.35rem 0.8rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255,255,255,0.12);
-  background: rgba(255,255,255,0.06);
+  min-width: 72px;
+  padding: 0.58rem 2.1rem 0.58rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid rgba(125,211,252,0.28);
+  background: linear-gradient(135deg, rgba(8, 47, 73, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%);
+  background-image:
+    linear-gradient(135deg, rgba(8, 47, 73, 0.95) 0%, rgba(30, 41, 59, 0.95) 100%),
+    linear-gradient(45deg, transparent 50%, #a5f3fc 50%),
+    linear-gradient(135deg, #a5f3fc 50%, transparent 50%);
+  background-position: 0 0, calc(100% - 14px) calc(50% - 1px), calc(100% - 9px) calc(50% - 1px);
+  background-size: 100% 100%, 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
   color: #fff;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   font-family: inherit;
   cursor: pointer;
-  transition: border-color 0.2s;
+  appearance: none;
+  -webkit-appearance: none;
+  color-scheme: dark;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 10px 20px rgba(2, 6, 23, 0.22);
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 .usr-pg-select:focus {
-  border-color: #a855f7;
+  border-color: #67e8f9;
+  box-shadow: 0 0 0 3px rgba(34,211,238,0.18);
+}
+.usr-pg-select option {
+  background: #122033;
+  color: #e2e8f0;
 }
 .usr-pg-info {
   font-size: 0.92rem;
-  color: rgba(255,255,255,0.7);
+  color: rgba(255,255,255,0.8);
 }
 .usr-pg-total {
   font-size: 0.92rem;
-  color: rgba(255,255,255,0.55);
+  color: rgba(255,255,255,0.62);
+}
+.usr-pg-summary,
+.usr-pg-controls,
+.usr-pg-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.usr-pg-summary {
+  flex-wrap: wrap;
+}
+
+.usr-pg-controls {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.usr-pg-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0.28rem 0.2rem 0.7rem;
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  background: rgba(255,255,255,0.04);
+  color: rgba(255,255,255,0.72);
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+.usr-pg-size span {
+  white-space: nowrap;
+  color: rgba(255,255,255,0.62);
 }
 /* ──────────────── content ──────────────── */
 .usr-content {
-  max-width: 960px;
-  margin: 2rem auto;
-  padding: 0 1.5rem;
+  width: min(1380px, calc(100% - 2.5rem));
+  margin: 2rem auto 2.5rem;
+  padding: 0;
 }
 .usr-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 1.5rem;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
 }
 .usr-section-title {
   margin: 0;
@@ -95,18 +150,21 @@
 /* ──────────────── table ──────────────── */
 .usr-table-wrap {
   overflow-x: auto;
-  border-radius: 16px;
+  border-radius: 24px;
   border: 1px solid rgba(255,255,255,0.08);
-  background: rgba(255,255,255,0.04);
+  background: linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.03) 100%);
+  box-shadow: 0 24px 48px rgba(7, 10, 28, 0.18);
 }
 .usr-table {
   width: 100%;
+  min-width: 980px;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: 0.94rem;
+  table-layout: fixed;
 }
 .usr-table th {
   text-align: left;
-  padding: 0.85rem 1rem;
+  padding: 1rem 1.25rem;
   font-weight: 600;
   font-size: 0.78rem;
   text-transform: uppercase;
@@ -115,12 +173,29 @@
   border-bottom: 1px solid rgba(255,255,255,0.08);
 }
 .usr-table td {
-  padding: 0.8rem 1rem;
+  padding: 1rem 1.25rem;
   border-bottom: 1px solid rgba(255,255,255,0.05);
   color: rgba(255,255,255,0.85);
+  vertical-align: middle;
 }
 .usr-table tbody tr:hover {
   background: rgba(255,255,255,0.04);
+}
+.usr-col-id {
+  width: 90px;
+  color: rgba(255,255,255,0.55);
+}
+
+.usr-col-name {
+  font-weight: 600;
+}
+
+.usr-col-email {
+  color: rgba(255,255,255,0.74);
+}
+
+.usr-col-profile {
+  width: 160px;
 }
 .usr-badge {
   display: inline-block;
@@ -145,6 +220,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  justify-content: flex-end;
 }
 .usr-btn-edit,
 .usr-btn-delete {
@@ -357,3 +433,23 @@
   animation: spin 0.6s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 860px) {
+  .usr-content {
+    width: calc(100% - 1.5rem);
+  }
+
+  .usr-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .usr-pagination {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .usr-pg-controls {
+    justify-content: space-between;
+  }
+}

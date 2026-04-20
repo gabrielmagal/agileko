@@ -16,6 +16,8 @@ public class ProjetoEntityTest {
         Assertions.assertEquals("Projeto Teste", projeto.getNome());
         Assertions.assertEquals("Descrição do projeto de teste", projeto.getDescricao());
         Assertions.assertNotNull(projeto.getMembros());
+        Assertions.assertNotNull(projeto.getSettings());
+        Assertions.assertTrue(projeto.getSettings().isValidarLimiteWip());
     }
 }
 
