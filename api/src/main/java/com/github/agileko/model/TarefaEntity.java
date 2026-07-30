@@ -31,7 +31,8 @@ import java.util.Set;
         @Index(name = "idx_tarefa_prioridade", columnList = "prioridade"),
         @Index(name = "idx_tarefa_projeto", columnList = "projeto_id"),
         @Index(name = "idx_tarefa_prazo", columnList = "prazo"),
-        @Index(name = "idx_tarefa_data_criacao", columnList = "dataCriacao")
+        @Index(name = "idx_tarefa_data_criacao", columnList = "dataCriacao"),
+        @Index(name = "idx_tarefa_coluna", columnList = "coluna_id")
     }
 )
 public class TarefaEntity {
@@ -71,9 +72,23 @@ public class TarefaEntity {
     @JoinColumn(name = "projeto_id")
     private ProjetoEntity projeto;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "coluna_id")
+    private BoardColunaEntity coluna;
+
     @OneToMany(mappedBy = "tarefa", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private Set<TarefaHistoricoEntity> historicos = new HashSet<>();
+
+    /**
+     * Move a tarefa para uma coluna mantendo o status sincronizado com a categoria da coluna.
+     */
+    public void moverParaColuna(BoardColunaEntity novaColuna) {
+        this.coluna = novaColuna;
+        if (novaColuna != null) {
+            this.status = novaColuna.getCategoria();
+        }
+    }
 
     public TarefaDto toDto() {
         return TarefaDto.builder()
@@ -111,6 +126,7 @@ public class TarefaEntity {
                 .titulo(getTitulo())
                 .descricao(getDescricao())
                 .status(getStatus())
+                .coluna(getColuna() != null ? getColuna().toResponseDto() : null)
                 .prioridade(getPrioridade())
                 .dataCriacao(getDataCriacao())
                 .dataAtualizacao(getDataAtualizacao())

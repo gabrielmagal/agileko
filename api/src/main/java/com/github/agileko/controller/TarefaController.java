@@ -46,6 +46,13 @@ public class TarefaController {
         return ResponseEntity.ok(tarefaService.atualizarStatus(id, status));
     }
 
+    @PatchMapping("/{id}/coluna")
+    public ResponseEntity<TarefaResponseDto> moverParaColuna(
+            @PathVariable Long id,
+            @RequestParam Long colunaId) {
+        return ResponseEntity.ok(tarefaService.moverParaColuna(id, colunaId));
+    }
+
     @PatchMapping("/{id}/responsavel")
     public ResponseEntity<TarefaResponseDto> atribuirResponsavel(
             @PathVariable Long id,

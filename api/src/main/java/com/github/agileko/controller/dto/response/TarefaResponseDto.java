@@ -20,6 +20,7 @@ public class TarefaResponseDto {
     private String titulo;
     private String descricao;
     private StatusEnum status;
+    private BoardColunaResponseDto coluna;
     private PrioridadeEnum prioridade;
     private LocalDateTime dataCriacao;
     private LocalDateTime dataAtualizacao;

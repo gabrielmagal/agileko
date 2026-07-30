@@ -30,6 +30,11 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
     }
 
+    @ExceptionHandler(ColunaNaoEncontradaException.class)
+    public ResponseEntity<Map<String, Object>> handleColunaNaoEncontrada(ColunaNaoEncontradaException ex) {
+        return buildErrorResponse(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage());
+    }
+
     @ExceptionHandler(RegraDeNegocioException.class)
     public ResponseEntity<Map<String, Object>> handleRegraDeNegocio(RegraDeNegocioException ex) {
         return buildErrorResponse(HttpStatus.valueOf(422), "Regra de Negócio Violada", ex.getMessage());

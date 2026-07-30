@@ -9,8 +9,10 @@ import com.github.agileko.model.TarefaEntity;
 import com.github.agileko.model.UsuarioEntity;
 import com.github.agileko.model.enums.PrioridadeEnum;
 import com.github.agileko.model.enums.StatusEnum;
+import com.github.agileko.repository.BoardColunaRepository;
 import com.github.agileko.repository.ProjetoRepository;
 import com.github.agileko.repository.TarefaRepository;
+import com.github.agileko.service.interfaces.BoardColunaService;
 import com.github.agileko.service.validator.TarefaValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +50,12 @@ class TarefaServiceWithMocksTest {
 
     @Mock
     private TarefaValidator tarefaValidator;
+
+    @Mock
+    private BoardColunaRepository colunaRepository;
+
+    @Mock
+    private BoardColunaService boardColunaService;
 
     @InjectMocks
     private TarefaServiceImpl tarefaService;

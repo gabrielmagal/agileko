@@ -15,6 +15,7 @@ public interface TarefaService {
     TarefaResponseDto save(TarefaDto tarefaDto);
     TarefaResponseDto update(Long id, TarefaDto tarefaDto);
     TarefaResponseDto atualizarStatus(Long id, StatusEnum status);
+    TarefaResponseDto moverParaColuna(Long id, Long colunaId);
     TarefaResponseDto atribuirResponsavel(Long id, Long responsavelId);
     TarefaResponseDto findById(Long id);
     Page<TarefaResponseDto> findAll(Pageable pageable);
