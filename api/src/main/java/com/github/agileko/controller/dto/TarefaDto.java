@@ -26,9 +26,18 @@ public class TarefaDto {
     @Size(max = 1000, message = "Descrição deve ter no máximo 1000 caracteres")
     private String descricao;
     
-    @NotNull(message = "Status é obrigatório")
+    /**
+     * Categoria da tarefa. Opcional quando colunaId é informado
+     * (o status é derivado da categoria da coluna).
+     */
     private StatusEnum status;
-    
+
+    /**
+     * Coluna do board onde a tarefa deve ficar. Quando ausente,
+     * a coluna é resolvida pela categoria (status) no board do projeto.
+     */
+    private Long colunaId;
+
     @NotNull(message = "Prioridade é obrigatória")
     private PrioridadeEnum prioridade;
     

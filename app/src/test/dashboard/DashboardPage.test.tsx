@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DashboardPage from '../../pages/dashboard/DashboardPage';
-import type { Tarefa, Projeto, Usuario } from '../../services/api';
+import type { Tarefa, Projeto, Usuario, BoardColuna } from '../../services/api';
 
 /* ── Mocks ── */
 const mockLogout = vi.fn();
@@ -34,8 +34,16 @@ const mockCreateTarefa = vi.fn();
 const mockUpdateTarefa = vi.fn();
 const mockDeleteTarefa = vi.fn();
 const mockUpdateTarefaStatus = vi.fn();
+const mockMoverTarefaColuna = vi.fn();
+const mockAtribuirResponsavel = vi.fn();
+const mockFetchTarefaHistorico = vi.fn();
 const mockFetchProjetos = vi.fn();
 const mockFetchUsuarios = vi.fn();
+const mockFetchColunas = vi.fn();
+const mockCreateColuna = vi.fn();
+const mockUpdateColuna = vi.fn();
+const mockDeleteColuna = vi.fn();
+const mockReordenarColunas = vi.fn();
 
 vi.mock('../../services/api', () => ({
   fetchTarefas: (...args: unknown[]) => mockFetchTarefas(...args),
@@ -44,8 +52,16 @@ vi.mock('../../services/api', () => ({
   updateTarefa: (...args: unknown[]) => mockUpdateTarefa(...args),
   deleteTarefa: (...args: unknown[]) => mockDeleteTarefa(...args),
   updateTarefaStatus: (...args: unknown[]) => mockUpdateTarefaStatus(...args),
+  moverTarefaColuna: (...args: unknown[]) => mockMoverTarefaColuna(...args),
+  atribuirResponsavel: (...args: unknown[]) => mockAtribuirResponsavel(...args),
+  fetchTarefaHistorico: (...args: unknown[]) => mockFetchTarefaHistorico(...args),
   fetchProjetos: (...args: unknown[]) => mockFetchProjetos(...args),
   fetchUsuarios: (...args: unknown[]) => mockFetchUsuarios(...args),
+  fetchColunas: (...args: unknown[]) => mockFetchColunas(...args),
+  createColuna: (...args: unknown[]) => mockCreateColuna(...args),
+  updateColuna: (...args: unknown[]) => mockUpdateColuna(...args),
+  deleteColuna: (...args: unknown[]) => mockDeleteColuna(...args),
+  reordenarColunas: (...args: unknown[]) => mockReordenarColunas(...args),
 }));
 
 const PROJETOS: Projeto[] = [
@@ -56,20 +72,26 @@ const USUARIOS: Usuario[] = [
   { id: 1, nome: 'Alice', email: 'alice@test.com', profile: 'ADMIN' },
 ];
 
+const COLUNAS: BoardColuna[] = [
+  { id: 10, nome: 'A Fazer', cor: '#818cf8', categoria: 'TODO', ordem: 0, limiteWip: null, projetoId: null },
+  { id: 11, nome: 'Em Progresso', cor: '#fbbf24', categoria: 'IN_PROGRESS', ordem: 1, limiteWip: null, projetoId: null },
+  { id: 12, nome: 'Concluído', cor: '#34d399', categoria: 'DONE', ordem: 2, limiteWip: null, projetoId: null },
+];
+
 const TAREFAS: Tarefa[] = [
   {
-    id: 1, titulo: 'Tarefa TODO', descricao: 'Desc', status: 'TODO', prioridade: 'HIGH',
+    id: 1, titulo: 'Tarefa TODO', descricao: 'Desc', status: 'TODO', coluna: null, prioridade: 'HIGH',
     dataCriacao: '2026-01-01', dataAtualizacao: '2026-01-01', prazo: null,
     responsavel: { id: 1, nome: 'Alice', email: 'alice@test.com' },
     projeto: { id: 1, nome: 'Projeto Alpha' },
   },
   {
-    id: 2, titulo: 'Tarefa Em Progresso', descricao: '', status: 'IN_PROGRESS', prioridade: 'MEDIUM',
+    id: 2, titulo: 'Tarefa Em Progresso', descricao: '', status: 'IN_PROGRESS', coluna: COLUNAS[1], prioridade: 'MEDIUM',
     dataCriacao: '2026-01-01', dataAtualizacao: '2026-01-01', prazo: '2026-12-31T23:59',
     responsavel: null, projeto: null,
   },
   {
-    id: 3, titulo: 'Tarefa Concluída', descricao: '', status: 'DONE', prioridade: 'LOW',
+    id: 3, titulo: 'Tarefa Concluída', descricao: '', status: 'DONE', coluna: COLUNAS[2], prioridade: 'LOW',
     dataCriacao: '2026-01-01', dataAtualizacao: '2026-01-01', prazo: null,
     responsavel: null, projeto: null,
   },
@@ -80,11 +102,17 @@ describe('DashboardPage', () => {
     mockFetchTarefas.mockReset().mockResolvedValue([...TAREFAS]);
     mockFetchTarefasFiltro.mockReset().mockResolvedValue([]);
     mockFetchProjetos.mockReset().mockResolvedValue([...PROJETOS]);
-    mockFetchUsuarios.mockReset().mockResolvedValue([...USUARIOS]);
+    mockFetchUsuarios.mockReset().mockResolvedValue({
+      content: [...USUARIOS], totalPages: 1, totalElements: 1, number: 0, size: 10,
+    });
+    mockFetchColunas.mockReset().mockResolvedValue([...COLUNAS]);
     mockCreateTarefa.mockReset();
     mockUpdateTarefa.mockReset();
     mockDeleteTarefa.mockReset();
     mockUpdateTarefaStatus.mockReset();
+    mockMoverTarefaColuna.mockReset();
+    mockAtribuirResponsavel.mockReset();
+    mockFetchTarefaHistorico.mockReset().mockResolvedValue([]);
     mockLogout.mockReset();
   });
 
@@ -190,10 +218,12 @@ describe('DashboardPage', () => {
 
     await screen.findByText('Tarefa TODO');
 
-    // Clica na seta "Mover p/ Em Progresso" do card TODO
-    const moveRightBtn = screen.getByTitle('Mover p/ Em Progresso');
+    // Clica na seta "Mover p/ Em Progresso" do card TODO (primeiro botão na ordem do DOM)
+    const moveRightBtn = screen.getAllByTitle('Mover p/ Em Progresso')[0];
     await user.click(moveRightBtn);
 
+    // Tarefa 1 pertence ao board do Projeto Alpha e a visão é "todos os projetos",
+    // então o movimento é feito pela categoria da coluna de destino
     await waitFor(() => {
       expect(mockUpdateTarefaStatus).toHaveBeenCalledWith('fake-token', 1, 'IN_PROGRESS');
     });

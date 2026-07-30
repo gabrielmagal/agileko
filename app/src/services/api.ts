@@ -124,6 +124,72 @@ export async function deleteUsuario(token: string, id: number): Promise<void> {
 export type StatusEnum = 'TODO' | 'IN_PROGRESS' | 'DONE';
 export type PrioridadeEnum = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 
+export interface BoardColuna {
+  id: number;
+  nome: string;
+  cor: string;
+  categoria: StatusEnum;
+  ordem: number;
+  limiteWip: number | null;
+  projetoId: number | null;
+}
+
+export interface BoardColunaRequest {
+  nome: string;
+  cor?: string | null;
+  categoria: StatusEnum;
+  limiteWip?: number | null;
+  projetoId?: number | null;
+}
+
+export async function fetchColunas(token: string, projetoId?: number | null): Promise<BoardColuna[]> {
+  const query = projetoId != null ? `?projetoId=${projetoId}` : '';
+  const res = await fetch(`${API_BASE}/coluna${query}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) await handleApiError(res, 'Erro ao buscar colunas.');
+  return res.json() as Promise<BoardColuna[]>;
+}
+
+export async function createColuna(token: string, data: BoardColunaRequest): Promise<BoardColuna> {
+  const res = await fetch(`${API_BASE}/coluna`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) await handleApiError(res, 'Erro ao criar coluna.');
+  return res.json() as Promise<BoardColuna>;
+}
+
+export async function updateColuna(token: string, id: number, data: BoardColunaRequest): Promise<BoardColuna> {
+  const res = await fetch(`${API_BASE}/coluna/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) await handleApiError(res, 'Erro ao atualizar coluna.');
+  return res.json() as Promise<BoardColuna>;
+}
+
+export async function reordenarColunas(token: string, colunaIds: number[]): Promise<BoardColuna[]> {
+  const res = await fetch(`${API_BASE}/coluna/reordenar`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(colunaIds),
+  });
+  if (!res.ok) await handleApiError(res, 'Erro ao reordenar colunas.');
+  return res.json() as Promise<BoardColuna[]>;
+}
+
+export async function deleteColuna(token: string, id: number, destinoId?: number | null): Promise<void> {
+  const query = destinoId != null ? `?destinoId=${destinoId}` : '';
+  const res = await fetch(`${API_BASE}/coluna/${id}${query}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) await handleApiError(res, 'Erro ao excluir coluna.');
+}
+
 export interface ResponsavelDto {
   id: number;
   nome: string;
@@ -140,6 +206,7 @@ export interface Tarefa {
   titulo: string;
   descricao: string;
   status: StatusEnum;
+  coluna: BoardColuna | null;
   prioridade: PrioridadeEnum;
   dataCriacao: string;
   dataAtualizacao: string;
@@ -152,6 +219,7 @@ export interface TarefaRequest {
   titulo: string;
   descricao: string;
   status: StatusEnum;
+  colunaId?: number | null;
   prioridade: PrioridadeEnum;
   prazo?: string | null;
   responsavelId?: number | null;
@@ -224,6 +292,15 @@ export async function updateTarefaStatus(token: string, id: number, status: Stat
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) await handleApiError(res, 'Erro ao atualizar status.');
+  return res.json() as Promise<Tarefa>;
+}
+
+export async function moverTarefaColuna(token: string, id: number, colunaId: number): Promise<Tarefa> {
+  const res = await fetch(`${API_BASE}/tarefa/${id}/coluna?colunaId=${colunaId}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) await handleApiError(res, 'Erro ao mover tarefa.');
   return res.json() as Promise<Tarefa>;
 }
 
@@ -363,6 +440,7 @@ export interface RelatorioProjetoDto {
   totalTarefas: number;
   byStatus: Record<string, number>;
   byPriority: Record<string, number>;
+  byColuna?: Record<string, number>;
 }
 
 export async function fetchRelatorioProjeto(token: string, projetoId: number): Promise<RelatorioProjetoDto> {

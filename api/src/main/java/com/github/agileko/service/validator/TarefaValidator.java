@@ -1,6 +1,7 @@
 package com.github.agileko.service.validator;
 
 import com.github.agileko.exception.RegraDeNegocioException;
+import com.github.agileko.model.BoardColunaEntity;
 import com.github.agileko.model.ProjetoEntity;
 import com.github.agileko.model.ProjetoSettingsEntity;
 import com.github.agileko.model.TarefaEntity;
@@ -35,6 +36,8 @@ public class TarefaValidator {
                 && tarefa.getResponsavel() != null) {
             validarLimiteWIP(tarefa.getResponsavel().getId(), null, projeto);
         }
+
+        validarLimiteWipColuna(tarefa.getColuna(), null);
     }
 
     /**
@@ -60,6 +63,40 @@ public class TarefaValidator {
             if (mudouParaInProgress || mudouResponsavel) {
                 validarLimiteWIP(tarefaAtualizada.getResponsavel().getId(), tarefaExistente.getId(), projeto);
             }
+        }
+
+        validarLimiteWipColuna(tarefaAtualizada.getColuna(), tarefaExistente.getColuna());
+    }
+
+    /**
+     * Valida a movimentação de uma tarefa para outra coluna do board
+     */
+    public void validarMudancaColuna(TarefaEntity tarefaExistente, BoardColunaEntity novaColuna, StatusEnum novoStatus) {
+        validarMudancaStatus(tarefaExistente, novoStatus);
+        validarLimiteWipColuna(novaColuna, tarefaExistente.getColuna());
+    }
+
+    /**
+     * Não permitir mais tarefas na coluna do que o limite WIP configurado para ela
+     */
+    private void validarLimiteWipColuna(BoardColunaEntity coluna, BoardColunaEntity colunaAtualDaTarefa) {
+        if (coluna == null || coluna.getLimiteWip() == null || coluna.getId() == null) {
+            return;
+        }
+        boolean jaEstaNaColuna = colunaAtualDaTarefa != null
+                && coluna.getId().equals(colunaAtualDaTarefa.getId());
+        if (jaEstaNaColuna) {
+            return;
+        }
+        long tarefasNaColuna = tarefaRepository.countByColunaId(coluna.getId());
+        if (tarefasNaColuna >= coluna.getLimiteWip()) {
+            throw new RegraDeNegocioException(
+                String.format(
+                    "Limite WIP da coluna '%s' atingido: a coluna já possui %d tarefa(s) e o limite é %d. " +
+                    "Mova ou conclua tarefas antes de adicionar novas a esta coluna.",
+                    coluna.getNome(), tarefasNaColuna, coluna.getLimiteWip()
+                )
+            );
         }
     }
 

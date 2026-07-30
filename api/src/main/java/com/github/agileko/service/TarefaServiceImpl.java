@@ -5,9 +5,12 @@ import com.github.agileko.controller.dto.TarefaDto;
 import com.github.agileko.controller.dto.TarefaFiltroDto;
 import com.github.agileko.controller.dto.response.TarefaHistoricoResponseDto;
 import com.github.agileko.controller.dto.response.TarefaResponseDto;
+import com.github.agileko.exception.ColunaNaoEncontradaException;
 import com.github.agileko.exception.ProjetoNaoEncontradoException;
+import com.github.agileko.exception.RegraDeNegocioException;
 import com.github.agileko.exception.TarefaNaoEncontradaException;
 import com.github.agileko.exception.UsuarioNaoEncontradoException;
+import com.github.agileko.model.BoardColunaEntity;
 import com.github.agileko.model.ProjetoEntity;
 import com.github.agileko.model.TarefaEntity;
 import com.github.agileko.model.TarefaHistoricoEntity;
@@ -15,11 +18,13 @@ import com.github.agileko.model.UsuarioEntity;
 import com.github.agileko.model.enums.CampoAlteradoEnum;
 import com.github.agileko.model.enums.PrioridadeEnum;
 import com.github.agileko.model.enums.StatusEnum;
+import com.github.agileko.repository.BoardColunaRepository;
 import com.github.agileko.repository.ProjetoRepository;
 import com.github.agileko.repository.TarefaHistoricoRepository;
 import com.github.agileko.repository.TarefaRepository;
 import com.github.agileko.repository.UsuarioRepository;
 import com.github.agileko.repository.specification.TarefaSpecification;
+import com.github.agileko.service.interfaces.BoardColunaService;
 import com.github.agileko.service.interfaces.TarefaService;
 import com.github.agileko.service.validator.TarefaValidator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +64,12 @@ public class TarefaServiceImpl implements TarefaService {
     @Autowired
     private TarefaValidator tarefaValidator;
 
+    @Autowired
+    private BoardColunaRepository colunaRepository;
+
+    @Autowired
+    private BoardColunaService boardColunaService;
+
     @Override
     @Transactional
     public TarefaResponseDto save(TarefaDto tarefaDto) {
@@ -75,6 +86,9 @@ public class TarefaServiceImpl implements TarefaService {
                     .orElseThrow(() -> new UsuarioNaoEncontradoException(tarefaDto.getResponsavelId()));
             tarefa.setResponsavel(responsavel);
         }
+
+        tarefa.moverParaColuna(resolverColuna(
+                tarefaDto.getColunaId(), tarefa.getProjeto(), tarefaDto.getStatus(), null));
 
         tarefaValidator.validarCriacao(tarefa);
 
@@ -118,6 +132,9 @@ public class TarefaServiceImpl implements TarefaService {
             tarefaAtualizada.setResponsavel(null);
         }
 
+        tarefaAtualizada.moverParaColuna(resolverColuna(
+                tarefaDto.getColunaId(), tarefaAtualizada.getProjeto(), tarefaDto.getStatus(), tarefaExistente.getColuna()));
+
         tarefaValidator.validarAtualizacao(tarefaExistente, tarefaAtualizada);
 
         UsuarioEntity autor = usuarioAtual();
@@ -156,6 +173,14 @@ public class TarefaServiceImpl implements TarefaService {
                             ? tarefaAtualizada.getResponsavel().getNome() + " (ID: " + respNovoId + ")" : null);
         }
 
+        Long colAnteriorId = tarefaExistente.getColuna() != null ? tarefaExistente.getColuna().getId() : null;
+        Long colNovaId     = tarefaAtualizada.getColuna() != null ? tarefaAtualizada.getColuna().getId() : null;
+        if (!Objects.equals(colAnteriorId, colNovaId)) {
+            registrarHistorico(tarefaExistente, autor, CampoAlteradoEnum.COLUNA,
+                    tarefaExistente.getColuna() != null ? tarefaExistente.getColuna().getNome() : null,
+                    tarefaAtualizada.getColuna() != null ? tarefaAtualizada.getColuna().getNome() : null);
+        }
+
         Long projAnteriorId = tarefaExistente.getProjeto() != null ? tarefaExistente.getProjeto().getId() : null;
         Long projNovoId     = tarefaAtualizada.getProjeto() != null ? tarefaAtualizada.getProjeto().getId() : null;
         if (!Objects.equals(projAnteriorId, projNovoId)) {
@@ -168,6 +193,7 @@ public class TarefaServiceImpl implements TarefaService {
 
         tarefaExistente.setTitulo(tarefaAtualizada.getTitulo());
         tarefaExistente.setDescricao(tarefaAtualizada.getDescricao());
+        tarefaExistente.moverParaColuna(tarefaAtualizada.getColuna());
         tarefaExistente.setStatus(tarefaAtualizada.getStatus());
         tarefaExistente.setPrioridade(tarefaAtualizada.getPrioridade());
         tarefaExistente.setPrazo(tarefaAtualizada.getPrazo());
@@ -268,14 +294,24 @@ public class TarefaServiceImpl implements TarefaService {
             byPriority.put(prioridade.name(), count);
         });
         
+        Map<String, Long> byColuna = new LinkedHashMap<>();
+        colunaRepository.findByProjetoIdOrderByOrdemAsc(projetoId)
+                .forEach(coluna -> byColuna.put(coluna.getNome(), 0L));
+        tarefaRepository.countByProjetoIdGroupByColuna(projetoId).forEach(row -> {
+            String nomeColuna = (String) row[0];
+            Long count = (Long) row[1];
+            byColuna.put(nomeColuna, count);
+        });
+
         long totalTarefas = tarefaRepository.countByProjetoId(projetoId);
-        
+
         return RelatorioProjetoDto.builder()
                 .projetoId(projeto.getId())
                 .projetoNome(projeto.getNome())
                 .totalTarefas(totalTarefas)
                 .byStatus(byStatus)
                 .byPriority(byPriority)
+                .byColuna(byColuna)
                 .build();
     }
 
@@ -317,17 +353,106 @@ public class TarefaServiceImpl implements TarefaService {
         TarefaEntity tarefa = tarefaRepository.findByIdWithProjetoAndMembros(id)
                 .orElseThrow(() -> new TarefaNaoEncontradaException(id));
 
-        tarefaValidator.validarMudancaStatus(tarefa, status);
+        BoardColunaEntity coluna = resolverColuna(null, tarefa.getProjeto(), status, tarefa.getColuna());
+        return moverTarefaParaColuna(tarefa, coluna, status);
+    }
 
+    @Override
+    @Transactional
+    public TarefaResponseDto moverParaColuna(Long id, Long colunaId) {
+        TarefaEntity tarefa = tarefaRepository.findByIdWithProjetoAndMembros(id)
+                .orElseThrow(() -> new TarefaNaoEncontradaException(id));
+
+        BoardColunaEntity coluna = colunaRepository.findById(colunaId)
+                .orElseThrow(() -> new ColunaNaoEncontradaException(colunaId));
+
+        Long projetoId = tarefa.getProjeto() != null ? tarefa.getProjeto().getId() : null;
+        if (!Objects.equals(coluna.getProjetoId(), projetoId)) {
+            throw new RegraDeNegocioException("A coluna informada não pertence ao board da tarefa.");
+        }
+
+        return moverTarefaParaColuna(tarefa, coluna, coluna.getCategoria());
+    }
+
+    private TarefaResponseDto moverTarefaParaColuna(TarefaEntity tarefa, BoardColunaEntity novaColuna, StatusEnum novoStatus) {
+        BoardColunaEntity colunaAnterior = tarefa.getColuna();
         StatusEnum statusAnterior = tarefa.getStatus();
-        tarefa.setStatus(status);
-        TarefaEntity salva = tarefaRepository.save(tarefa);
 
-        registrarHistorico(salva, usuarioAtual(), CampoAlteradoEnum.STATUS,
-                statusAnterior != null ? statusAnterior.name() : null,
-                status.name());
+        boolean mesmaColuna = colunaAnterior != null && novaColuna != null
+                && colunaAnterior.getId().equals(novaColuna.getId());
+        if (mesmaColuna && statusAnterior == novoStatus) {
+            return tarefa.toResponseDto();
+        }
+
+        tarefaValidator.validarMudancaColuna(tarefa, novaColuna, novoStatus);
+
+        if (novaColuna != null) {
+            tarefa.moverParaColuna(novaColuna);
+        } else {
+            tarefa.setStatus(novoStatus);
+        }
+        TarefaEntity salva = tarefaRepository.save(tarefa);
+        UsuarioEntity autor = usuarioAtual();
+
+        if (!mesmaColuna && novaColuna != null) {
+            registrarHistorico(salva, autor, CampoAlteradoEnum.COLUNA,
+                    colunaAnterior != null ? colunaAnterior.getNome() : null,
+                    novaColuna.getNome());
+        }
+        if (statusAnterior != salva.getStatus()) {
+            registrarHistorico(salva, autor, CampoAlteradoEnum.STATUS,
+                    statusAnterior != null ? statusAnterior.name() : null,
+                    salva.getStatus() != null ? salva.getStatus().name() : null);
+        }
 
         return salva.toResponseDto();
+    }
+
+    /**
+     * Resolve a coluna do board para uma tarefa.
+     * Prioridade: coluna informada explicitamente > coluna atual compatível >
+     * primeira coluna do board com a categoria desejada > primeira coluna do board.
+     * Cria as colunas padrão do board caso ele ainda não possua colunas.
+     */
+    private BoardColunaEntity resolverColuna(Long colunaId, ProjetoEntity projeto,
+                                             StatusEnum statusDesejado, BoardColunaEntity colunaAtual) {
+        Long projetoId = projeto != null ? projeto.getId() : null;
+
+        if (colunaId != null) {
+            BoardColunaEntity coluna = colunaRepository.findById(colunaId)
+                    .orElseThrow(() -> new ColunaNaoEncontradaException(colunaId));
+            if (!Objects.equals(coluna.getProjetoId(), projetoId)) {
+                throw new RegraDeNegocioException("A coluna informada não pertence ao board do projeto da tarefa.");
+            }
+            return coluna;
+        }
+
+        if (colunaAtual != null && Objects.equals(colunaAtual.getProjetoId(), projetoId)
+                && (statusDesejado == null || colunaAtual.getCategoria() == statusDesejado)) {
+            return colunaAtual;
+        }
+
+        List<BoardColunaEntity> colunas = projetoId != null
+                ? colunaRepository.findByProjetoIdOrderByOrdemAsc(projetoId)
+                : colunaRepository.findByProjetoIsNullOrderByOrdemAsc();
+
+        if (colunas.isEmpty()) {
+            boardColunaService.criarColunasPadrao(projeto);
+            colunas = projetoId != null
+                    ? colunaRepository.findByProjetoIdOrderByOrdemAsc(projetoId)
+                    : colunaRepository.findByProjetoIsNullOrderByOrdemAsc();
+        }
+        if (colunas.isEmpty()) {
+            return null;
+        }
+
+        if (statusDesejado != null) {
+            return colunas.stream()
+                    .filter(c -> c.getCategoria() == statusDesejado)
+                    .findFirst()
+                    .orElse(colunas.get(0));
+        }
+        return colunas.get(0);
     }
 
     @Override

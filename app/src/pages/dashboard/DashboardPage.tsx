@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef, type FormEvent, type DragEvent } from 'react';
+import { useEffect, useMemo, useState, useCallback, useRef, type FormEvent, type DragEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -8,10 +8,12 @@ import {
   updateTarefa,
   deleteTarefa,
   updateTarefaStatus,
+  moverTarefaColuna,
   atribuirResponsavel,
   fetchTarefaHistorico,
   fetchProjetos,
   fetchUsuarios,
+  fetchColunas,
   type Tarefa,
   type TarefaHistorico,
   type TarefaRequest,
@@ -20,15 +22,11 @@ import {
   type PrioridadeEnum,
   type Projeto,
   type Usuario,
+  type BoardColuna,
 } from '../../services/api';
 import RelatorioModal from '../relatorio/RelatorioModal';
+import ColunasModal from './ColunasModal';
 import './DashboardPage.css';
-
-const STATUS_COLS: { key: StatusEnum; label: string; color: string }[] = [
-  { key: 'TODO', label: 'A Fazer', color: '#818cf8' },
-  { key: 'IN_PROGRESS', label: 'Em Progresso', color: '#fbbf24' },
-  { key: 'DONE', label: 'Concluído', color: '#34d399' },
-];
 
 const PRIORIDADE_LABELS: Record<PrioridadeEnum, string> = {
   LOW: 'Baixa',
@@ -45,6 +43,7 @@ const CAMPO_LABELS: Record<string, string> = {
   prioridade: 'Prioridade',
   prazo: 'Prazo',
   projeto: 'Projeto',
+  coluna: 'Coluna',
 };
 
 function translateCampo(campo: string) {
@@ -76,6 +75,7 @@ const emptyForm: TarefaRequest = {
   titulo: '',
   descricao: '',
   status: 'TODO',
+  colunaId: null,
   prioridade: 'MEDIUM',
   prazo: null,
   responsavelId: null,
@@ -88,6 +88,7 @@ export default function DashboardPage() {
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [usuarios, setUsuarios] = useState<Usuario[]>([]);
+  const [colunas, setColunas] = useState<BoardColuna[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -98,10 +99,13 @@ export default function DashboardPage() {
   const [filtroResponsavel, setFiltroResponsavel] = useState<string>('');
   const [filtersActive, setFiltersActive] = useState(false);
 
+  const boardProjetoId = filtroProjeto ? Number(filtroProjeto) : null;
+
   /* modal */
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<TarefaRequest>(emptyForm);
+  const [formColunas, setFormColunas] = useState<BoardColuna[]>([]);
   const [modalError, setModalError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -113,8 +117,9 @@ export default function DashboardPage() {
   /* delete */
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  /* relatorio */
+  /* relatorio / colunas */
   const [relatorioOpen, setRelatorioOpen] = useState(false);
+  const [colunasOpen, setColunasOpen] = useState(false);
 
   /* toast */
   const [toast, setToast] = useState('');
@@ -129,7 +134,7 @@ export default function DashboardPage() {
 
   /* drag & drop */
   const [draggingId, setDraggingId] = useState<number | null>(null);
-  const [dropTarget, setDropTarget] = useState<StatusEnum | null>(null);
+  const [dropTarget, setDropTarget] = useState<number | null>(null);
   const dragRef = useRef(false);
 
   const loadTarefas = useCallback(async () => {
@@ -157,6 +162,17 @@ export default function DashboardPage() {
     }
   }, [token, logout, filtroTexto, filtroProjeto, filtroPrioridade, filtroResponsavel]);
 
+  const loadColunas = useCallback(async () => {
+    if (!token) return;
+    try {
+      const data = await fetchColunas(token, boardProjetoId);
+      setColunas(data);
+    } catch (err) {
+      if (err instanceof Error && err.message === 'UNAUTHORIZED') { logout(); return; }
+      showToast(err instanceof Error ? err.message : 'Erro ao carregar colunas.');
+    }
+  }, [token, logout, boardProjetoId]);
+
   useEffect(() => {
     if (!token) return;
     Promise.all([fetchProjetos(token), fetchUsuarios(token)])
@@ -165,21 +181,48 @@ export default function DashboardPage() {
   }, [token]);
 
   useEffect(() => { loadTarefas(); }, [loadTarefas]);
+  useEffect(() => { loadColunas(); }, [loadColunas]);
 
-  /* helpers */
-  const byStatus = (s: StatusEnum) => tarefas.filter(t => t.status === s);
+  /* agrupamento por coluna:
+     - tarefa do board atual → coluna dela;
+     - tarefa de outro board (visão "todos os projetos") → primeira coluna com a mesma categoria. */
+  const cardsPorColuna = useMemo(() => {
+    const map = new Map<number, Tarefa[]>();
+    colunas.forEach(c => map.set(c.id, []));
+    for (const t of tarefas) {
+      let alvo: BoardColuna | undefined;
+      if (t.coluna) {
+        alvo = colunas.find(c => c.id === t.coluna!.id);
+      }
+      if (!alvo) {
+        alvo = colunas.find(c => c.categoria === t.status) ?? colunas[0];
+      }
+      if (alvo) map.get(alvo.id)!.push(t);
+    }
+    return map;
+  }, [tarefas, colunas]);
 
-  async function handleStatusChange(id: number, status: StatusEnum, autoAssign = false) {
+  const contagemPorColuna = useMemo(() => {
+    const map = new Map<number, number>();
+    cardsPorColuna.forEach((cards, id) => map.set(id, cards.length));
+    return map;
+  }, [cardsPorColuna]);
+
+  /* mover tarefa para coluna */
+  async function handleMoverParaColuna(t: Tarefa, col: BoardColuna, autoAssign = false) {
     if (!token) return;
     try {
-      let updated = await updateTarefaStatus(token, id, status);
+      const mesmoBoard = (t.projeto?.id ?? null) === boardProjetoId;
+      let updated = mesmoBoard
+        ? await moverTarefaColuna(token, t.id, col.id)
+        : await updateTarefaStatus(token, t.id, col.categoria);
       if (autoAssign) {
         const currentUser = usuarios.find(u => u.email === userEmail);
         if (currentUser) {
-          updated = await atribuirResponsavel(token, id, currentUser.id);
+          updated = await atribuirResponsavel(token, t.id, currentUser.id);
         }
       }
-      setTarefas(prev => prev.map(t => (t.id === updated.id ? updated : t)));
+      setTarefas(prev => prev.map(x => (x.id === updated.id ? updated : x)));
     } catch (err) {
       if (err instanceof Error && err.message === 'UNAUTHORIZED') { logout(); return; }
       showToast(err instanceof Error ? err.message : 'Erro.');
@@ -187,10 +230,17 @@ export default function DashboardPage() {
   }
 
   /* CRUD */
-  function openCreate(status: StatusEnum = 'TODO') {
+  function openCreate(coluna?: BoardColuna) {
     setEditingId(null);
     setModalTab('detalhes');
-    setForm({ ...emptyForm, status, prazo: nowLocal(), projetoId: filtroProjeto ? Number(filtroProjeto) : null });
+    setForm({
+      ...emptyForm,
+      status: coluna?.categoria ?? 'TODO',
+      colunaId: coluna?.id ?? null,
+      prazo: nowLocal(),
+      projetoId: boardProjetoId,
+    });
+    setFormColunas(colunas);
     setModalError('');
     setModalOpen(true);
   }
@@ -203,6 +253,7 @@ export default function DashboardPage() {
       titulo: t.titulo,
       descricao: t.descricao,
       status: t.status,
+      colunaId: t.coluna?.id ?? null,
       prioridade: t.prioridade,
       prazo: t.prazo ? t.prazo.slice(0, 10) : null,
       responsavelId: t.responsavel?.id ?? null,
@@ -210,6 +261,29 @@ export default function DashboardPage() {
     });
     setModalError('');
     setModalOpen(true);
+    if (token) {
+      fetchColunas(token, t.projeto?.id ?? null)
+        .then(setFormColunas)
+        .catch(() => setFormColunas([]));
+    }
+  }
+
+  function handleFormProjetoChange(projetoId: number | null) {
+    setForm(f => ({ ...f, projetoId, colunaId: null }));
+    if (token) {
+      fetchColunas(token, projetoId)
+        .then(setFormColunas)
+        .catch(() => setFormColunas([]));
+    }
+  }
+
+  function handleFormColunaChange(colunaId: number | null) {
+    const coluna = formColunas.find(c => c.id === colunaId);
+    setForm(f => ({
+      ...f,
+      colunaId,
+      status: coluna?.categoria ?? f.status,
+    }));
   }
 
   async function handleSave(e: FormEvent) {
@@ -271,27 +345,28 @@ export default function DashboardPage() {
     setDropTarget(null);
     setTimeout(() => { dragRef.current = false; }, 0);
   }
-  function onDragOver(e: DragEvent, colKey: StatusEnum) {
+  function onDragOver(e: DragEvent, colId: number) {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    setDropTarget(colKey);
+    setDropTarget(colId);
   }
-  function onDragLeave(e: DragEvent, colKey: StatusEnum) {
+  function onDragLeave(e: DragEvent, colId: number) {
     const related = e.relatedTarget as Node | null;
     const current = e.currentTarget as Node;
     if (!related || !current.contains(related)) {
-      if (dropTarget === colKey) setDropTarget(null);
+      if (dropTarget === colId) setDropTarget(null);
     }
   }
-  function onDrop(e: DragEvent, colKey: StatusEnum) {
+  function onDrop(e: DragEvent, col: BoardColuna) {
     e.preventDefault();
     setDropTarget(null);
     const id = Number(e.dataTransfer.getData('text/plain'));
     const tarefa = tarefas.find(t => t.id === id);
-    if (tarefa && tarefa.status !== colKey) {
-      const autoAssign = tarefa.status === 'TODO' && tarefa.responsavel === null && colKey !== 'TODO';
-      handleStatusChange(id, colKey, autoAssign);
-    }
+    if (!tarefa) return;
+    const colunaAtualId = tarefa.coluna?.id ?? colunas.find(c => c.categoria === tarefa.status)?.id;
+    if (colunaAtualId === col.id) return;
+    const autoAssign = tarefa.status === 'TODO' && tarefa.responsavel === null && col.categoria !== 'TODO';
+    handleMoverParaColuna(tarefa, col, autoAssign);
   }
 
   function clearFilters() {
@@ -304,6 +379,10 @@ export default function DashboardPage() {
   function formatDate(iso: string | null) {
     if (!iso) return null;
     return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+  }
+
+  function isOverdue(t: Tarefa) {
+    return !!t.prazo && t.status !== 'DONE' && t.prazo.slice(0, 10) < nowLocal();
   }
 
   return (
@@ -349,6 +428,10 @@ export default function DashboardPage() {
           {filtersActive && (
             <button className="kb-clear-btn" onClick={clearFilters}>Limpar</button>
           )}
+          <button className="kb-cols-btn" onClick={() => setColunasOpen(true)} title="Gerenciar colunas do board">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="12" rx="1"/></svg>
+            Colunas
+          </button>
           {filtroProjeto && (
             <button className="kb-report-btn" onClick={() => setRelatorioOpen(true)} title="Relatório do projeto">📊 Relatório</button>
           )}
@@ -363,21 +446,25 @@ export default function DashboardPage() {
 
         {!loading && (
           <div className="kb-columns">
-            {STATUS_COLS.map(col => {
-              const cards = byStatus(col.key);
+            {colunas.map((col, colIndex) => {
+              const cards = cardsPorColuna.get(col.id) ?? [];
+              const overLimit = col.limiteWip != null && cards.length >= col.limiteWip;
               return (
                 <div
-                  key={col.key}
-                  className={`kb-col${dropTarget === col.key ? ' kb-col--drop-target' : ''}`}
-                  onDragOver={e => onDragOver(e, col.key)}
-                  onDragLeave={e => onDragLeave(e, col.key)}
-                  onDrop={e => onDrop(e, col.key)}
+                  key={col.id}
+                  className={`kb-col${dropTarget === col.id ? ' kb-col--drop-target' : ''}`}
+                  style={{ ['--col-accent' as string]: col.cor }}
+                  onDragOver={e => onDragOver(e, col.id)}
+                  onDragLeave={e => onDragLeave(e, col.id)}
+                  onDrop={e => onDrop(e, col)}
                 >
                   <div className="kb-col-header">
-                    <span className="kb-col-dot" style={{ background: col.color }} />
-                    <span className="kb-col-title">{col.label}</span>
-                    <span className="kb-col-count">{cards.length}</span>
-                    <button className="kb-col-add" onClick={() => openCreate(col.key)} title="Criar tarefa">+</button>
+                    <span className="kb-col-dot" style={{ background: col.cor }} />
+                    <span className="kb-col-title" title={`Categoria: ${translateValor('status', col.categoria)}`}>{col.nome}</span>
+                    <span className={`kb-col-count${overLimit ? ' kb-col-count--over' : ''}`}>
+                      {cards.length}{col.limiteWip != null ? `/${col.limiteWip}` : ''}
+                    </span>
+                    <button className="kb-col-add" onClick={() => openCreate(col)} title="Criar tarefa nesta coluna">+</button>
                   </div>
 
                   <div className="kb-col-body">
@@ -406,7 +493,7 @@ export default function DashboardPage() {
 
                           <div className="kb-card-meta">
                             {t.prazo && (
-                              <span className="kb-card-date" title={`Prazo: ${t.prazo}`}>
+                              <span className={`kb-card-date${isOverdue(t) ? ' kb-card-date--overdue' : ''}`} title={`Prazo: ${t.prazo}`}>
                                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                                 {formatDate(t.prazo)}
                               </span>
@@ -421,21 +508,24 @@ export default function DashboardPage() {
 
                           {/* actions */}
                           <div className="kb-card-actions" onClick={e => e.stopPropagation()}>
-                            {/* status arrows */}
-                            {col.key !== 'TODO' && (
+                            {colIndex > 0 && (
                               <button
                                 className="kb-card-btn"
-                                onClick={() => handleStatusChange(t.id, col.key === 'DONE' ? 'IN_PROGRESS' : 'TODO')}
-                                title={col.key === 'DONE' ? 'Voltar p/ Em Progresso' : 'Voltar p/ A Fazer'}
+                                onClick={() => handleMoverParaColuna(t, colunas[colIndex - 1])}
+                                title={`Mover p/ ${colunas[colIndex - 1].nome}`}
                               >
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
                               </button>
                             )}
-                            {col.key !== 'DONE' && (
+                            {colIndex < colunas.length - 1 && (
                               <button
                                 className="kb-card-btn"
-                                onClick={() => handleStatusChange(t.id, col.key === 'TODO' ? 'IN_PROGRESS' : 'DONE')}
-                                title={col.key === 'TODO' ? 'Mover p/ Em Progresso' : 'Mover p/ Concluído'}
+                                onClick={() => {
+                                  const destino = colunas[colIndex + 1];
+                                  const autoAssign = t.status === 'TODO' && t.responsavel === null && destino.categoria !== 'TODO';
+                                  handleMoverParaColuna(t, destino, autoAssign);
+                                }}
+                                title={`Mover p/ ${colunas[colIndex + 1].nome}`}
                               >
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
                               </button>
@@ -507,12 +597,15 @@ export default function DashboardPage() {
 
                 <div className="modal-row">
                   <label className="field field--half">
-                    <span className="field-label">Status</span>
+                    <span className="field-label">Coluna</span>
                     <div className="field-input-wrap">
-                      <select className="field-select" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value as StatusEnum }))}>
-                        <option value="TODO">A Fazer</option>
-                        <option value="IN_PROGRESS">Em Progresso</option>
-                        <option value="DONE">Concluído</option>
+                      <select
+                        className="field-select"
+                        value={form.colunaId ?? ''}
+                        onChange={e => handleFormColunaChange(e.target.value ? Number(e.target.value) : null)}
+                      >
+                        {form.colunaId == null && <option value="">Automática</option>}
+                        {formColunas.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                       </select>
                     </div>
                   </label>
@@ -533,7 +626,7 @@ export default function DashboardPage() {
                   <label className="field field--half">
                     <span className="field-label">Projeto</span>
                     <div className="field-input-wrap">
-                      <select className="field-select" value={form.projetoId ?? ''} onChange={e => setForm(f => ({ ...f, projetoId: e.target.value ? Number(e.target.value) : null }))} disabled={editingId === null && !!filtroProjeto}>
+                      <select className="field-select" value={form.projetoId ?? ''} onChange={e => handleFormProjetoChange(e.target.value ? Number(e.target.value) : null)} disabled={editingId === null && !!filtroProjeto}>
                         <option value="">Nenhum</option>
                         {projetos.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
                       </select>
@@ -601,6 +694,18 @@ export default function DashboardPage() {
             )}
           </form>
         </div>
+      )}
+
+      {/* ─── Colunas ─── */}
+      {colunasOpen && token && (
+        <ColunasModal
+          token={token}
+          projetoId={boardProjetoId}
+          colunas={colunas}
+          contagem={contagemPorColuna}
+          onChanged={() => { loadColunas(); loadTarefas(); }}
+          onClose={() => setColunasOpen(false)}
+        />
       )}
 
       {/* ─── Relatório ─── */}

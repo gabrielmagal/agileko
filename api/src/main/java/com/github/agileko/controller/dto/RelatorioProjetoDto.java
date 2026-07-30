@@ -17,5 +17,6 @@ public class RelatorioProjetoDto {
     private Long totalTarefas;
     private Map<String, Long> byStatus;
     private Map<String, Long> byPriority;
+    private Map<String, Long> byColuna;
 }
 

@@ -8,6 +8,7 @@ public enum CampoAlteradoEnum {
     PRIORIDADE,
     PRAZO,
     RESPONSAVEL,
-    PROJETO
+    PROJETO,
+    COLUNA
 }
 

@@ -12,6 +12,7 @@ import com.github.agileko.model.ProjetoSettingsEntity;
 import com.github.agileko.model.UsuarioEntity;
 import com.github.agileko.repository.ProjetoRepository;
 import com.github.agileko.repository.UsuarioRepository;
+import com.github.agileko.service.interfaces.BoardColunaService;
 import com.github.agileko.service.interfaces.ProjetoService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -32,6 +33,9 @@ public class ProjetoServiceImpl implements ProjetoService {
 
     @Autowired
     private UsuarioRepository usuarioRepository;
+
+    @Autowired
+    private BoardColunaService boardColunaService;
 
     @Override
     @Transactional
@@ -55,8 +59,10 @@ public class ProjetoServiceImpl implements ProjetoService {
                     .collect(Collectors.toSet());
             projeto.setMembros(membros);
         }
-        
-        return toResponseDto(projetoRepository.save(projeto));
+
+        ProjetoEntity salvo = projetoRepository.save(projeto);
+        boardColunaService.criarColunasPadrao(salvo);
+        return toResponseDto(salvo);
     }
 
     @Override

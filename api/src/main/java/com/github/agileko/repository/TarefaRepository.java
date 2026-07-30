@@ -1,9 +1,11 @@
 package com.github.agileko.repository;
 
+import com.github.agileko.model.BoardColunaEntity;
 import com.github.agileko.model.TarefaEntity;
 import com.github.agileko.model.enums.StatusEnum;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -34,5 +36,21 @@ public interface TarefaRepository extends JpaRepository<TarefaEntity, Long>, Jpa
     List<Object[]> countByProjetoIdGroupByPrioridade(@Param("projetoId") Long projetoId);
     
     long countByProjetoId(Long projetoId);
+
+    long countByColunaId(Long colunaId);
+
+    @Modifying
+    @Query("UPDATE TarefaEntity t SET t.coluna = :destino, t.status = :status WHERE t.coluna = :origem")
+    void moverTarefasDeColuna(@Param("origem") BoardColunaEntity origem,
+                              @Param("destino") BoardColunaEntity destino,
+                              @Param("status") StatusEnum status);
+
+    @Modifying
+    @Query("UPDATE TarefaEntity t SET t.status = :status WHERE t.coluna = :coluna")
+    void sincronizarStatusPorColuna(@Param("coluna") BoardColunaEntity coluna,
+                                    @Param("status") StatusEnum status);
+
+    @Query("SELECT c.nome, COUNT(t) FROM TarefaEntity t JOIN t.coluna c WHERE t.projeto.id = :projetoId GROUP BY c.id, c.nome, c.ordem ORDER BY c.ordem")
+    List<Object[]> countByProjetoIdGroupByColuna(@Param("projetoId") Long projetoId);
 }
 
